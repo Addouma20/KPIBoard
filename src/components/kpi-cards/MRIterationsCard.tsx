@@ -56,7 +56,22 @@ const MRIterationsCard: React.FC<MRIterationsCardProps> = ({ data, isLoading, er
     : { color: '#9ca3af', label: '—' };
 
   const { oneIteration, twoIterations, threeOrMore } = data.distribution;
-  const total = oneIteration + twoIterations + threeOrMore;
+  const totalWithReview = oneIteration + twoIterations + threeOrMore;
+  const total = totalWithReview;
+
+  const firstTimeRightFromFormula = totalWithReview > 0
+    ? Math.round((oneIteration / totalWithReview) * 1000) / 10
+    : null;
+  const reworkFromFormula = totalWithReview > 0 && data.totalReworkCount !== null
+    ? Math.round((data.totalReworkCount / totalWithReview) * 10) / 10
+    : null;
+
+  const firstTimeRightDisplay = firstTimeRightFromFormula !== null
+    ? `${firstTimeRightFromFormula.toFixed(1)}%`
+    : '—';
+  const reworkDisplay = reworkFromFormula !== null
+    ? reworkFromFormula.toFixed(1)
+    : (data.averageReworkCount !== null ? data.averageReworkCount.toFixed(1) : '—');
 
   const barHeight = (count: number) => {
     if (total === 0) return 0;
@@ -67,14 +82,22 @@ const MRIterationsCard: React.FC<MRIterationsCardProps> = ({ data, isLoading, er
     <div className="rounded-2xl border border-gray-100 bg-white p-8 shadow-sm min-h-[220px] flex flex-col">
       {/* KPI 1: Taux d'Approbation (1er passage) — PRIMARY */}
       <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-1">
-        <KPITooltip text={"KPI 1 — Taux d'Approbation (1er passage)\n\nFormule : US approuvées en 1 seule itération / Total US avec activité de review × 100\n\nSource (par priorité) :\n1. Champ custom Jira (customfield_iterations, configurable)\n2. Transitions changelog : In Review → Changes Requested / In Progress\n\niterationsCount = 1 → approuvé directement (first-time right)\niterationsCount = N → N-1 allers-retours\n\n100% = toutes les US approuvées sans retour.\n< 60% = le code nécessite souvent des corrections."}> 
+        <KPITooltip content={(
+          <div className="space-y-2">
+            <p className="font-semibold">KPI 1 - Taux d'Approbation (1er passage)</p>
+            <p className="font-mono text-[11px]">FTR = US avec 1 itération / Total US avec review × 100</p>
+            <p className="text-[11px] opacity-90">
+              = {oneIteration} / {totalWithReview} × 100 = {firstTimeRightDisplay}
+            </p>
+          </div>
+        )}> 
           ✅ Taux d&apos;Approbation <span className="normal-case text-gray-300 font-normal">(1er passage)</span>
         </KPITooltip>
       </h3>
 
       <div className="flex items-baseline gap-3 mb-1 mt-2">
         <span className="text-5xl font-extrabold tabular-nums" style={{ color: ftrThreshold.color }}>
-          {data.firstTimeRightPercent !== null ? `${data.firstTimeRightPercent}%` : '—'}
+          {firstTimeRightDisplay}
         </span>
         <span
           className="text-xs font-semibold px-2.5 py-1 rounded-full"
@@ -87,14 +110,22 @@ const MRIterationsCard: React.FC<MRIterationsCardProps> = ({ data, isLoading, er
 
       {/* KPI 2: Indice de Rework — SECONDARY */}
       <div className="rounded-xl bg-orange-50 border border-orange-100 px-4 py-3 mb-4">
-        <p className="text-xs text-gray-500 mb-1">
-          <KPITooltip text={"KPI 2 — Indice de Rework\n\nFormule : Moyenne des (itérations − 1) par US avec données de review\n\niterationsCount = 1 → 0 aller-retour (first-time right)\niterationsCount = 2 → 1 aller-retour\niterationsCount = N → N-1 allers-retours\n\nDétection d'une itération :\n• In Review → Changes Requested\n• In Review → In Progress (retour en dév)\n\n0.0 = aucune correction nécessaire.\n1.0 = 1 aller-retour par MR en moyenne.\n2+ = qualité du code insuffisante."}>
+        <div className="text-xs text-gray-500 mb-1">
+          <KPITooltip content={(
+            <div className="space-y-2">
+              <p className="font-semibold">KPI 2 - Indice de Rework</p>
+              <p className="font-mono text-[11px]">Rework moyen = Total retours / Total US avec review</p>
+              <p className="text-[11px] opacity-90">
+                = {data.totalReworkCount ?? 0} / {totalWithReview} = {reworkDisplay}
+              </p>
+            </div>
+          )}>
             🔄 Indice de Rework
           </KPITooltip>
-        </p>
+        </div>
         <div className="flex items-baseline gap-2">
           <span className="text-2xl font-extrabold tabular-nums" style={{ color: reworkThreshold.color }}>
-            {data.averageReworkCount !== null ? data.averageReworkCount.toFixed(1) : '—'}
+            {reworkDisplay}
           </span>
           <span className="text-xs text-gray-400">allers-retours moy</span>
         </div>

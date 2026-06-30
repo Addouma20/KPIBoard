@@ -51,11 +51,25 @@ const LeadCycleTimeCard: React.FC<LeadCycleTimeCardProps> = ({ data, isLoading, 
   const p85Days = data.ticketToMerge.p85Hours !== null
     ? (data.ticketToMerge.p85Hours / BUSINESS_HOURS_PER_DAY).toFixed(1)
     : '—';
+  const medianHours = data.ticketToMerge.medianHours;
+  const medianDaysDisplay = ticketToMergeDays !== null ? ticketToMergeDays.toFixed(1) : '—';
 
   return (
     <div className="rounded-2xl border border-gray-100 bg-white p-8 shadow-sm min-h-[220px] flex flex-col">
       <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-1">
-        <KPITooltip text={"KPI 4 — Lead Time (Ticket to Merge)\n\nFormule : Date 1er \"In Progress\" → Date \"Done\" en jours ouvrés\n1 jour ouvré = 9h (lun-ven, 9h-18h, Europe/Paris)\n\nMédiane affichée (résistante aux valeurs extrêmes).\n85e percentile = durée des cas les plus lents.\n\nDifférence avec les autres mesures :\n• Lead Time complet = Ready → Done (inclut l'attente backlog)\n• Cycle Time = Σ(In Progress + In Review) uniquement\n• Temps revue = In Review → Done"}>
+        <KPITooltip content={(
+          <div className="space-y-2">
+            <p className="font-semibold">KPI 4 - Lead Time (Ticket to Merge)</p>
+            <p className="font-mono text-[11px]">Lead Time (j) = Médiane heures Ticket-to-Merge / 9</p>
+            <p className="text-[11px] opacity-90">
+              = {medianHours ?? 0}h / 9 = {medianDaysDisplay}j
+            </p>
+            <p className="font-mono text-[11px]">P85 (j) = P85 heures Ticket-to-Merge / 9</p>
+            <p className="text-[11px] opacity-90">
+              = {data.ticketToMerge.p85Hours ?? 0}h / 9 = {p85Days}j
+            </p>
+          </div>
+        )}>
           ⏱ Lead Time <span className="normal-case text-gray-300 font-normal">(Ticket to Merge)</span>
         </KPITooltip>
       </h3>
@@ -65,7 +79,7 @@ const LeadCycleTimeCard: React.FC<LeadCycleTimeCardProps> = ({ data, isLoading, 
       {ticketToMergeDays !== null && threshold !== null ? (
         <div className="flex items-baseline gap-3 mb-1">
           <span className="text-5xl font-extrabold tabular-nums" style={{ color: threshold.color }}>
-            {ticketToMergeDays.toFixed(1)}j
+            {medianDaysDisplay}j
           </span>
           <span
             className="text-xs font-semibold px-2.5 py-1 rounded-full"

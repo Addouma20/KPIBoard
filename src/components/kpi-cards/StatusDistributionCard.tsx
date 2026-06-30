@@ -25,6 +25,7 @@ const CATEGORY_COLORS: Record<StatusCount['category'], string> = {
   review: '#a855f7',
   todo: '#9ca3af',
   blocked: '#ef4444',
+  cancelled: '#f97316',
   other: '#f59e0b',
 };
 
@@ -34,6 +35,7 @@ const CATEGORY_LABELS: Record<StatusCount['category'], string> = {
   review: 'En revue',
   todo: 'À faire',
   blocked: 'Bloqué',
+  cancelled: 'Annulé',
   other: 'Autre',
 };
 

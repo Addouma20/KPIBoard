@@ -149,7 +149,7 @@ describe('calculateLeadCycleTime', () => {
     expect(result.data.leadTimeHours).toBe(25);
   });
 
-  it('calculates Cycle Dev Time from self-assignment date to first AI comment', async () => {
+  it('calculates Cycle Dev Time from first In Progress to first In Review (IA mode too)', async () => {
     const histories = [
       makeHistory('1', '2026-04-01T09:00:00.000Z', 'To Do', 'Ready'),
       makeHistory('2', '2026-04-01T10:00:00.000Z', 'Ready', 'In Progress'),
@@ -172,12 +172,12 @@ describe('calculateLeadCycleTime', () => {
     expect(result.success).toBe(true);
     if (!result.success) return;
 
-    // Assigned to me: Apr 2 09:00
+    // Assigned/AI dates are still exposed for IA analytics
     expect(result.data.assignedToMeDate).toBe('2026-04-02T09:00:00.000Z');
     expect(result.data.aiCommentDate).toBe('2026-04-02T11:00:00.000Z');
-    // Cycle Dev Time = Apr 2 09:00 → Apr 2 11:00 = 2 hours
-    expect(result.data.cycleDevTimeHours).toBe(2);
-    expect(result.data.devActiveTimeHours).toBe(2);
+    // Unified formula: first In Progress (Apr 1 10:00) → first In Review (Apr 2 13:00)
+    expect(result.data.cycleDevTimeHours).toBe(27);
+    expect(result.data.devActiveTimeHours).toBe(27);
   });
 
   it('returns null cycleDevTimeHours when no AI comment found', async () => {

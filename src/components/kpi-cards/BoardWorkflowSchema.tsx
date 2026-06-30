@@ -22,6 +22,7 @@ const CATEGORY_STYLE: Record<StatusCount['category'], {
   review:      { bg: '#faf5ff', border: '#d8b4fe', text: '#7c3aed', dot: '#a855f7', label: 'EN REVUE' },
   done:        { bg: '#f0fdf4', border: '#86efac', text: '#16a34a', dot: '#22c55e', label: 'TERMINÉ' },
   blocked:     { bg: '#fef2f2', border: '#fca5a5', text: '#dc2626', dot: '#ef4444', label: 'BLOQUÉ' },
+  cancelled:   { bg: '#fff7ed', border: '#fdba74', text: '#ea580c', dot: '#f97316', label: 'ANNULÉ' },
   other:       { bg: '#fffbeb', border: '#fcd34d', text: '#d97706', dot: '#f59e0b', label: 'AUTRE' },
 };
 

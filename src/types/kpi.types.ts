@@ -106,6 +106,8 @@ export interface LeadCycleTimeResult {
   prOpenDate: string | null;
   prApprovedDate: string | null;
   codeReviewDetails: CodeReviewDetail[];
+  /** Number of review back-and-forth cycles (In Review -> In Progress). null means no review activity. */
+  reviewBackAndForthCount: number | null;
   statusHistory: StatusPeriod[];
   storyPoints: number | null;
 }
@@ -388,6 +390,10 @@ export interface IAUSDetailResult {
   periodLabel: string;
   iaIssues: USDevDetailRow[];
   nonIAIssues: USDevDetailRow[];
+  iaHiddenCount: number;
+  nonIAHiddenCount: number;
+  iaTotalStories: number;
+  nonIATotalStories: number;
 }
 
 // --- Management ROI ---

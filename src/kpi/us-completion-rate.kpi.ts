@@ -9,6 +9,13 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
+const READY_FOR_DELIVERY_STATUS = 'ready for delivery';
+
+function isAutonomyDoneStatus(status: string): boolean {
+  const normalized = status.toLowerCase();
+  return isDoneStatus(normalized) || normalized === READY_FOR_DELIVERY_STATUS;
+}
+
 function findLastDoneTransitionAuthor(
   histories: JiraChangelogHistory[],
 ): string | null {
@@ -16,7 +23,7 @@ function findLastDoneTransitionAuthor(
     const history = histories[i];
     if (!history) continue;
     for (const item of history.items) {
-      if (item.field === 'status' && item.toString && isDoneStatus(item.toString)) {
+      if (item.field === 'status' && item.toString && isAutonomyDoneStatus(item.toString)) {
         return history.author.displayName;
       }
     }
@@ -52,7 +59,7 @@ export async function calculateUSCompletionRate(
   let doneManually = 0;
 
   for (const story of stories) {
-    if (!isDoneStatus(story.fields.status.name)) continue;
+    if (!isAutonomyDoneStatus(story.fields.status.name)) continue;
 
     const changelogResult = await jiraClient.getIssueWithChangelog(story.key);
     if (!changelogResult.success) return changelogResult;

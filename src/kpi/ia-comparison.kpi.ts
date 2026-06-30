@@ -20,6 +20,13 @@ import type { JiraIssue } from '../types/jira.types';
 import type { Result } from '../types/result.types';
 import { success } from '../types/result.types';
 
+interface VisibleProfileSelection {
+  visibleDetails: USDevDetailRow[];
+  visibleStoryIssues: JiraIssue[];
+  hiddenCount: number;
+  totalStories: number;
+}
+
 function buildMetrics(
   data: Awaited<ReturnType<typeof calculateKanbanAllKPIs>> extends Result<infer T> ? T : never,
 ): IAComparisonMetrics {
@@ -53,32 +60,126 @@ function deltaPercent(a: number | null, b: number | null): number | null {
   return Math.round(((a - b) / b) * 1000) / 10;
 }
 
+function splitByAIIssueKeys(allIssues: JiraIssue[], aiIssueKeys: Set<string>): { iaIssues: JiraIssue[]; nonIAIssues: JiraIssue[] } {
+  return {
+    iaIssues: allIssues.filter((i) => aiIssueKeys.has(i.key)),
+    nonIAIssues: allIssues.filter((i) => !aiIssueKeys.has(i.key)),
+  };
+}
+
+function extractContributors(issue: JiraIssue): string[] {
+  const authors = new Set<string>();
+  if (issue.changelog?.histories) {
+    for (const h of issue.changelog.histories) {
+      const hasStatusChange = h.items.some((i) => i.field === 'status');
+      if (hasStatusChange) {
+        authors.add(h.author.displayName);
+      }
+    }
+  }
+  if (issue.fields.assignee) {
+    authors.add(issue.fields.assignee.displayName);
+  }
+  return [...authors];
+}
+
+function buildUSDetailRow(
+  issue: JiraIssue,
+  cycleDevTimeHours: number | null,
+  reviewBackAndForthCount: number | null,
+): USDevDetailRow {
+  return {
+    key: issue.key,
+    summary: issue.fields.summary,
+    status: issue.fields.status.name,
+    cycleDevTimeHours,
+    cycleDevTimeDays: cycleDevTimeHours !== null ? Math.round((cycleDevTimeHours / 9) * 10) / 10 : null,
+    storyPoints: issue.fields.story_points ?? null,
+    assignee: issue.fields.assignee?.displayName ?? 'Non assigné',
+    contributors: extractContributors(issue),
+    reviewBackAndForthCount,
+  };
+}
+
+async function buildUSDetails(
+  jiraClient: JiraClient,
+  storyIssues: JiraIssue[],
+  isIA: boolean,
+): Promise<USDevDetailRow[]> {
+  const details = await Promise.all(
+    storyIssues.map(async (issue) => {
+      const leadResult = await calculateLeadCycleTime(jiraClient, issue.key, { ...DEFAULT_OPTIONS, isIA });
+      const cycleDevTimeHours = leadResult.success ? leadResult.data.cycleDevTimeHours : null;
+      const reviewBackAndForthCount = leadResult.success ? leadResult.data.reviewBackAndForthCount : null;
+      return buildUSDetailRow(issue, cycleDevTimeHours, reviewBackAndForthCount);
+    }),
+  );
+
+  return details;
+}
+
+async function buildVisibleProfileSelection(
+  jiraClient: JiraClient,
+  issues: JiraIssue[],
+  isIA: boolean,
+): Promise<VisibleProfileSelection> {
+  const storyIssues = issues.filter(isUserStory);
+  const details = await buildUSDetails(jiraClient, storyIssues, isIA);
+  const visibleDetails = details.filter((row) => row.cycleDevTimeDays !== null);
+  const visibleKeys = new Set(visibleDetails.map((row) => row.key));
+  const visibleStoryIssues = storyIssues.filter((issue) => visibleKeys.has(issue.key));
+
+  return {
+    visibleDetails,
+    visibleStoryIssues,
+    hiddenCount: storyIssues.length - visibleDetails.length,
+    totalStories: storyIssues.length,
+  };
+}
+
 export async function calculateIAComparison(
   jiraClient: JiraClient,
   projectKey: string,
   startDate: string,
   endDate: string,
 ): Promise<Result<IAComparisonResult>> {
-  // Get all issues for the period
   const allIssuesResult = await jiraClient.getKanbanIssues(projectKey, startDate, endDate);
   if (!allIssuesResult.success) return allIssuesResult;
   const allIssues = allIssuesResult.data;
 
-  // Get AI-flagged issues
   const aiIssuesResult = await jiraClient.getAIAgentIssues({ projectKey, startDate, endDate });
   if (!aiIssuesResult.success) return aiIssuesResult;
   const aiIssueKeys = new Set(aiIssuesResult.data.map((i) => i.key));
 
-  // Split issues into IA and non-IA sets
-  const iaIssues = allIssues.filter((i) => aiIssueKeys.has(i.key));
-  const nonIAIssues = allIssues.filter((i) => !aiIssueKeys.has(i.key));
+  const { iaIssues, nonIAIssues } = splitByAIIssueKeys(allIssues, aiIssueKeys);
+
+  // Canonical subset: exactly the same visible US rows as cards US Dev IA/Humain.
+  const [iaVisible, nonIAVisible] = await Promise.all([
+    buildVisibleProfileSelection(jiraClient, iaIssues, true),
+    buildVisibleProfileSelection(jiraClient, nonIAIssues, false),
+  ]);
 
   const periodLabel = `${startDate} → ${endDate}`;
 
-  // Calculate KPIs for each set
   const [iaResult, nonIAResult] = await Promise.all([
-    calculateKanbanAllKPIs(jiraClient, projectKey, startDate, endDate, iaIssues, `${periodLabel} — IA`, true),
-    calculateKanbanAllKPIs(jiraClient, projectKey, startDate, endDate, nonIAIssues, `${periodLabel} — Non-IA`),
+    calculateKanbanAllKPIs(
+      jiraClient,
+      projectKey,
+      startDate,
+      endDate,
+      iaVisible.visibleStoryIssues,
+      `${periodLabel} — IA`,
+      true,
+    ),
+    calculateKanbanAllKPIs(
+      jiraClient,
+      projectKey,
+      startDate,
+      endDate,
+      nonIAVisible.visibleStoryIssues,
+      `${periodLabel} — Non-IA`,
+      false,
+    ),
   ]);
 
   if (!iaResult.success) return iaResult;
@@ -86,6 +187,12 @@ export async function calculateIAComparison(
 
   const ia = buildMetrics(iaResult.data);
   const nonIA = buildMetrics(nonIAResult.data);
+
+  // Hard align profile counts with visible card rows.
+  ia.totalUS = iaVisible.visibleDetails.length;
+  ia.cycleDevUSCount = iaVisible.visibleDetails.length;
+  nonIA.totalUS = nonIAVisible.visibleDetails.length;
+  nonIA.cycleDevUSCount = nonIAVisible.visibleDetails.length;
 
   const deltas = {
     leadTimeDeltaPercent: deltaPercent(ia.avgLeadTimeHours, nonIA.avgLeadTimeHours),
@@ -97,7 +204,6 @@ export async function calculateIAComparison(
     firstTimeRightDeltaPercent: deltaPercent(ia.firstTimeRightPercent, nonIA.firstTimeRightPercent),
   };
 
-  // Generate comparison insights
   const insights: Insight[] = [];
   if (deltas.cycleDevTimeDeltaPercent !== null && deltas.cycleDevTimeDeltaPercent < -10) {
     insights.push({
@@ -121,12 +227,9 @@ export async function calculateIAComparison(
     });
   }
 
-  const stories = allIssues.filter(isUserStory);
-  const dataQuality = assessDataQuality(
-    stories.length,
-    0,
-    stories.length - iaIssues.filter(isUserStory).length - nonIAIssues.filter(isUserStory).length,
-  );
+  const totalStories = iaVisible.totalStories + nonIAVisible.totalStories;
+  const hiddenStories = iaVisible.hiddenCount + nonIAVisible.hiddenCount;
+  const dataQuality = assessDataQuality(totalStories, 0, hiddenStories);
 
   return success({
     periodLabel,
@@ -180,63 +283,6 @@ export async function calculateROIMetrics(
   });
 }
 
-// ---------------------------------------------------------------------------
-// US-level detail for IA vs Human cards
-// ---------------------------------------------------------------------------
-
-function extractContributors(issue: JiraIssue): string[] {
-  const authors = new Set<string>();
-  if (issue.changelog?.histories) {
-    for (const h of issue.changelog.histories) {
-      const hasStatusChange = h.items.some((i) => i.field === 'status');
-      if (hasStatusChange) {
-        authors.add(h.author.displayName);
-      }
-    }
-  }
-  if (issue.fields.assignee) {
-    authors.add(issue.fields.assignee.displayName);
-  }
-  return [...authors];
-}
-
-function buildUSDetailRow(
-  issue: JiraIssue,
-  cycleDevTimeHours: number | null,
-  reviewBackAndForthCount: number | null,
-): USDevDetailRow {
-  return {
-    key: issue.key,
-    summary: issue.fields.summary,
-    status: issue.fields.status.name,
-    cycleDevTimeHours,
-    cycleDevTimeDays: cycleDevTimeHours !== null ? Math.round((cycleDevTimeHours / 9) * 10) / 10 : null,
-    storyPoints: issue.fields.story_points ?? null,
-    assignee: issue.fields.assignee?.displayName ?? 'Non assigné',
-    contributors: extractContributors(issue),
-    reviewBackAndForthCount,
-  };
-}
-
-async function buildUSDetails(
-  jiraClient: JiraClient,
-  issues: JiraIssue[],
-  isIA: boolean,
-): Promise<USDevDetailRow[]> {
-  const stories = issues.filter(isUserStory);
-
-  const details = await Promise.all(
-    stories.map(async (issue) => {
-      const leadResult = await calculateLeadCycleTime(jiraClient, issue.key, { ...DEFAULT_OPTIONS, isIA });
-      const cycleDevTimeHours = leadResult.success ? leadResult.data.cycleDevTimeHours : null;
-      const reviewBackAndForthCount = leadResult.success ? leadResult.data.reviewBackAndForthCount : null;
-      return buildUSDetailRow(issue, cycleDevTimeHours, reviewBackAndForthCount);
-    }),
-  );
-
-  return details;
-}
-
 export async function calculateIAUSDetails(
   jiraClient: JiraClient,
   scope: { sprintId: number } | { projectKey: string; startDate: string; endDate: string },
@@ -257,22 +303,27 @@ export async function calculateIAUSDetails(
   }
 
   const aiIssuesResult = await jiraClient.getAIAgentIssues(
-    'sprintId' in scope ? { sprintId: scope.sprintId } : { projectKey: scope.projectKey, startDate: scope.startDate, endDate: scope.endDate },
+    'sprintId' in scope
+      ? { sprintId: scope.sprintId }
+      : { projectKey: scope.projectKey, startDate: scope.startDate, endDate: scope.endDate },
   );
   if (!aiIssuesResult.success) return aiIssuesResult;
   const aiIssueKeys = new Set(aiIssuesResult.data.map((i) => i.key));
 
-  const iaIssues = allIssues.filter((i) => aiIssueKeys.has(i.key));
-  const nonIAIssues = allIssues.filter((i) => !aiIssueKeys.has(i.key));
+  const { iaIssues, nonIAIssues } = splitByAIIssueKeys(allIssues, aiIssueKeys);
 
-  const [iaDetails, nonIADetails] = await Promise.all([
-    buildUSDetails(jiraClient, iaIssues, true),
-    buildUSDetails(jiraClient, nonIAIssues, false),
+  const [iaVisible, nonIAVisible] = await Promise.all([
+    buildVisibleProfileSelection(jiraClient, iaIssues, true),
+    buildVisibleProfileSelection(jiraClient, nonIAIssues, false),
   ]);
 
   return success({
     periodLabel,
-    iaIssues: iaDetails,
-    nonIAIssues: nonIADetails,
+    iaIssues: iaVisible.visibleDetails,
+    nonIAIssues: nonIAVisible.visibleDetails,
+    iaHiddenCount: iaVisible.hiddenCount,
+    nonIAHiddenCount: nonIAVisible.hiddenCount,
+    iaTotalStories: iaVisible.totalStories,
+    nonIATotalStories: nonIAVisible.totalStories,
   });
 }

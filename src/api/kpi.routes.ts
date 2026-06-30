@@ -202,21 +202,42 @@ router.get('/trend', async (req: Request, res: Response) => {
 
   const points = await Promise.all(
     sprints.map(async (sprint) => {
-      const [cr, mr, lct, bugs] = await Promise.all([
+      const [cr, mr, lct, bugs, visibleUS] = await Promise.all([
         calculateUSCompletionRate(client, sprint.id, serviceAccount),
         calculateSprintMRIterations(client, sprint.id),
         calculateSprintLeadCycleTime(client, sprint.id),
         calculateSprintBugs(client, sprint.id),
+        calculateIAUSDetails(client, { sprintId: sprint.id }),
       ]);
+
+      const visibleRows = visibleUS.success
+        ? [...visibleUS.data.iaIssues, ...visibleUS.data.nonIAIssues]
+        : [];
+
+      const cycleDevValues = visibleRows
+        .map((row) => row.cycleDevTimeHours)
+        .filter((value): value is number => value !== null);
+
+      const avgVisibleCycleDevTimeHours = cycleDevValues.length > 0
+        ? Math.round((cycleDevValues.reduce((sum, value) => sum + value, 0) / cycleDevValues.length) * 10) / 10
+        : null;
+
+      const visibleReworkValues = visibleRows
+        .map((row) => row.reviewBackAndForthCount)
+        .filter((value): value is number => value !== null);
+
+      const totalVisibleReworkCount = visibleReworkValues.length > 0
+        ? visibleReworkValues.reduce((sum, value) => sum + value, 0)
+        : null;
 
       return {
         sprintId: sprint.id,
         sprintName: sprint.name,
         completionRate: cr.success ? cr.data.completionRatePercent : null,
         avgMRIterations: mr.success ? mr.data.averageIterations : null,
-        totalReworkCount: mr.success ? (mr.data.totalReworkCount ?? null) : null,
+        totalReworkCount: totalVisibleReworkCount,
         avgLeadTimeHours: lct.success ? lct.data.leadTime.averageHours : null,
-        avgCycleDevTimeHours: lct.success ? lct.data.cycleDevTime.averageHours : null,
+        avgCycleDevTimeHours: avgVisibleCycleDevTimeHours,
         bugsPerUSRatio: bugs.success ? bugs.data.bugsPerUSRatio : null,
       };
     }),

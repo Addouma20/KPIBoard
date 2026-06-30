@@ -44,6 +44,14 @@ const CompletionRateCard: React.FC<CompletionRateCardProps> = ({ data, isLoading
   // KPI 3: Taux d'Autonomie E2E = workflowRatePercent (primary)
   const autonomieThreshold = getFirstTimeRightThreshold(data.workflowRatePercent);
   const totalDone = data.doneByWorkflow + data.doneManually;
+  const autonomieFromFormula = totalDone > 0
+    ? Math.round((data.doneByWorkflow / totalDone) * 1000) / 10
+    : 0;
+  const completionFromFormula = data.totalUS > 0
+    ? Math.round((totalDone / data.totalUS) * 1000) / 10
+    : 0;
+  const autonomieDisplay = autonomieFromFormula.toFixed(1);
+  const completionDisplay = completionFromFormula.toFixed(1);
 
   // Stacked bar: workflow (agent) vs manual
   const agentPct = totalDone > 0 ? Math.round((data.doneByWorkflow / totalDone) * 100) : 0;
@@ -53,14 +61,27 @@ const CompletionRateCard: React.FC<CompletionRateCardProps> = ({ data, isLoading
     <div className="rounded-2xl border border-gray-100 bg-white p-8 shadow-sm min-h-[220px] flex flex-col">
       {/* KPI 3 primary: Taux d'Autonomie E2E */}
       <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-1">
-        <KPITooltip text={"Taux d'Autonomie E2E — Réalisation par le Workflow\n\nTaux d'autonomie = US Done par workflow / Total US Done × 100\nTaux de complétion = Total US Done / Total US du sprint × 100\n\nUne US est 'Done par workflow' si la transition finale vers Done est effectuée par le compte de service (non par un humain).\n\n100% = l'agent a fermé tous les tickets seul.\n< 50% = l'humain intervient souvent pour finaliser."}>
+        <KPITooltip content={(
+          <div className="space-y-2">
+            <p className="font-semibold">Taux d'Autonomie E2E</p>
+            <p className="opacity-90">Part des US Done closes par le workflow automatisé.</p>
+            <p className="font-mono text-[11px]">Autonomie = Done workflow / Total Done × 100</p>
+            <p className="text-[11px] opacity-90">
+              = {data.doneByWorkflow} / {totalDone} × 100 = {autonomieDisplay}%
+            </p>
+            <p className="font-mono text-[11px]">Complétion = Total Done / Total US sprint × 100</p>
+            <p className="text-[11px] opacity-90">
+              = {totalDone} / {data.totalUS} × 100 = {completionDisplay}%
+            </p>
+          </div>
+        )}>
           🤖 Taux d&apos;Autonomie <span className="normal-case text-gray-300 font-normal">(E2E)</span>
         </KPITooltip>
       </h3>
 
       <div className="flex items-baseline gap-3 mb-1 mt-2">
         <span className="text-5xl font-extrabold tabular-nums" style={{ color: autonomieThreshold.color }}>
-          {data.workflowRatePercent.toFixed(0)}%
+          {autonomieDisplay}%
         </span>
         <span
           className="text-xs font-semibold px-2.5 py-1 rounded-full"
@@ -80,7 +101,7 @@ const CompletionRateCard: React.FC<CompletionRateCardProps> = ({ data, isLoading
         <span
           className="text-xs font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-600"
         >
-          {data.completionRatePercent.toFixed(0)}% complétées
+          {completionDisplay}% complétées
         </span>
       </div>
 

@@ -61,8 +61,10 @@ const USDevDetailCard: React.FC<USDevDetailCardProps> = ({ mode, projectKey, sta
   const allIssues: USDevDetailRow[] = data
     ? (isIA ? data.iaIssues : data.nonIAIssues)
     : [];
-  const issues = allIssues.filter((us) => us.cycleDevTimeDays !== null);
-  const hiddenCount = allIssues.length - issues.length;
+  const issues = allIssues;
+  const hiddenCount = data
+    ? (isIA ? data.iaHiddenCount : data.nonIAHiddenCount)
+    : 0;
 
   if (isLoading) {
     return (
