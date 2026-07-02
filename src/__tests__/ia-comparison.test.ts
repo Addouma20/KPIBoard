@@ -143,7 +143,11 @@ describe('ia-comparison visible US filtering', () => {
       },
     );
 
-    const result = await calculateIAComparison(mockClient, 'PROJ', '2026-01-01', '2026-01-31');
+    const result = await calculateIAComparison(mockClient, {
+      projectKey: 'PROJ',
+      startDate: '2026-01-01',
+      endDate: '2026-01-31',
+    });
 
     expect(result.success).toBe(true);
     if (!result.success) return;
@@ -161,5 +165,62 @@ describe('ia-comparison visible US filtering', () => {
     expect(result.data.nonIA.totalUS).toBe(1);
     expect(result.data.ia.cycleDevUSCount).toBe(1);
     expect(result.data.nonIA.cycleDevUSCount).toBe(1);
+    expect(result.data.dataQuality.totalIssues).toBe(2);
+    expect(result.data.dataQuality.missingData).toBe(0);
+    expect(result.data.dataQuality.confidence).toBe('low');
+  });
+
+  it('calculateIAComparison uses sprint scope when sprintId is provided', async () => {
+    const mockClient = makeMockClient();
+    const issues = [
+      makeIssue('IA-1', 'Story'),
+      makeIssue('H-1', 'Story'),
+    ];
+
+    (mockClient.getSprintIssues as ReturnType<typeof vi.fn>).mockResolvedValue({ success: true, data: issues });
+    (mockClient.getKanbanIssues as ReturnType<typeof vi.fn>).mockResolvedValue({ success: true, data: [] });
+    (mockClient.getAIAgentIssues as ReturnType<typeof vi.fn>).mockResolvedValue({
+      success: true,
+      data: [makeIssue('IA-1', 'Story')],
+    });
+
+    vi.spyOn(leadCycleKpi, 'calculateLeadCycleTime').mockResolvedValue({
+      success: true,
+      data: { cycleDevTimeHours: 9, reviewBackAndForthCount: 0 },
+    } as any);
+
+    vi.spyOn(kanbanKpi, 'calculateKanbanAllKPIs').mockImplementation(
+      (_jiraClient, _projectKey, _startDate, _endDate, preloadedIssues: JiraIssue[]) => Promise.resolve({
+        success: true,
+        data: {
+          periodLabel: 'p',
+          startDate: '',
+          endDate: '',
+          exportDate: '2026-01-31T00:00:00.000Z',
+          completionRate: { completionRatePercent: 100, totalUS: preloadedIssues.length },
+          mrIterations: {
+            averageIterations: 1,
+            averageReworkCount: 0,
+            totalReworkCount: 0,
+            distribution: { oneIteration: preloadedIssues.length, twoIterations: 0, threeOrMore: 0, unavailable: 0 },
+            firstTimeRightPercent: 100,
+          },
+          leadCycleTime: {
+            leadTime: { averageHours: 10 },
+            cycleDevTime: { averageHours: 9, sampleSize: preloadedIssues.length },
+            pickupTime: { averageHours: 1 },
+            devActiveTime: { averageHours: 9 },
+          },
+          bugs: { bugsPerUSRatio: 0 },
+          errors: [],
+        },
+      } as any),
+    );
+
+    const result = await calculateIAComparison(mockClient, { sprintId: 77 });
+
+    expect(result.success).toBe(true);
+    expect(mockClient.getSprintIssues).toHaveBeenCalledWith(77);
+    expect(mockClient.getKanbanIssues).not.toHaveBeenCalled();
   });
 });

@@ -14,11 +14,6 @@ function formatDays(days: number | null): string {
   return `${days.toFixed(1)}j`;
 }
 
-function formatPoints(pts: number | null): string {
-  if (pts === null) return '—';
-  return `${pts}`;
-}
-
 const USDevDetailCard: React.FC<USDevDetailCardProps> = ({ mode, projectKey, startDate, endDate, sprintId }) => {
   const [data, setData] = useState<IAUSDetailResult | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -134,7 +129,7 @@ const USDevDetailCard: React.FC<USDevDetailCardProps> = ({ mode, projectKey, sta
                 >
                   Nb Review
                 </th>
-                <th className="text-center text-xs font-medium text-slate-400 pb-2 pr-3">Estimation</th>
+                <th className="text-center text-xs font-medium text-slate-400 pb-2 pr-3">Bug par US</th>
                 <th className="text-left text-xs font-medium text-slate-400 pb-2">Développeur(s)</th>
               </tr>
             </thead>
@@ -176,8 +171,7 @@ const USDevDetailCard: React.FC<USDevDetailCardProps> = ({ mode, projectKey, sta
                   </td>
                   <td className="py-2.5 pr-3 text-center">
                     <span className="text-sm font-semibold text-slate-600">
-                      {formatPoints(us.storyPoints)}
-                      {us.storyPoints !== null && <span className="text-[10px] text-slate-400 ml-0.5">pts</span>}
+                      {us.bugsCount}
                     </span>
                   </td>
                   <td className="py-2.5">

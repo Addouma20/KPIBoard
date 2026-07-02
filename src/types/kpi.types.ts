@@ -379,7 +379,7 @@ export interface USDevDetailRow {
   status: string;
   cycleDevTimeHours: number | null;
   cycleDevTimeDays: number | null;
-  storyPoints: number | null;
+  bugsCount: number;
   assignee: string;
   contributors: string[];
   /** Nombre d'allers-retours In Review → In Progress. null = jamais passé en review. */

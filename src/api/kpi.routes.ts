@@ -444,11 +444,18 @@ router.get('/insights', async (req: Request, res: Response) => {
 // --- IA vs Non-IA Comparison ---
 
 router.get('/ia-comparison', async (req: Request, res: Response) => {
+  const sprintId = Number(req.query.sprintId);
+  if (sprintId && !isNaN(sprintId)) {
+    const result = await calculateIAComparison(getClient(), { sprintId });
+    sendResult(res, result);
+    return;
+  }
+
   const params = requireDateRange(req, res);
   if (!params) return;
 
   const result = await calculateIAComparison(
-    getClient(), params.projectKey, params.startDate, params.endDate,
+    getClient(), { projectKey: params.projectKey, startDate: params.startDate, endDate: params.endDate },
   );
   sendResult(res, result);
 });

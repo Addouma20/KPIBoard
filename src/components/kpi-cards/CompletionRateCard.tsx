@@ -25,7 +25,7 @@ const CompletionRateCard: React.FC<CompletionRateCardProps> = ({ data, isLoading
   if (error) {
     return (
       <div className="rounded-2xl border border-gray-100 bg-white p-8 shadow-sm min-h-[220px]">
-        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">Taux d&apos;Autonomie E2E</h3>
+        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">Taux de réalisation des US</h3>
         <p className="text-red-500 text-sm">{error}</p>
         <p className="text-gray-400 text-xs mt-2">Vérifiez la connexion Jira et réessayez.</p>
       </div>
@@ -35,13 +35,13 @@ const CompletionRateCard: React.FC<CompletionRateCardProps> = ({ data, isLoading
   if (!data) {
     return (
       <div className="rounded-2xl border border-gray-100 bg-white p-8 shadow-sm min-h-[220px]">
-        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">Taux d&apos;Autonomie E2E</h3>
+        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">Taux de réalisation des US</h3>
         <p className="text-gray-400 text-sm">Aucune donnée disponible.</p>
       </div>
     );
   }
 
-  // KPI 3: Taux d'Autonomie E2E = workflowRatePercent (primary)
+  // KPI 3: Taux de réalisation des US = workflowRatePercent (primary)
   const autonomieThreshold = getFirstTimeRightThreshold(data.workflowRatePercent);
   const totalDone = data.doneByWorkflow + data.doneManually;
   const autonomieFromFormula = totalDone > 0
@@ -59,13 +59,13 @@ const CompletionRateCard: React.FC<CompletionRateCardProps> = ({ data, isLoading
 
   return (
     <div className="rounded-2xl border border-gray-100 bg-white p-8 shadow-sm min-h-[220px] flex flex-col">
-      {/* KPI 3 primary: Taux d'Autonomie E2E */}
+      {/* KPI 3 primary: Taux de réalisation des US */}
       <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-1">
         <KPITooltip content={(
           <div className="space-y-2">
-            <p className="font-semibold">Taux d'Autonomie E2E</p>
+            <p className="font-semibold">Taux de réalisation des US</p>
             <p className="opacity-90">Part des US Done closes par le workflow automatisé.</p>
-            <p className="font-mono text-[11px]">Autonomie = Done workflow / Total Done × 100</p>
+            <p className="font-mono text-[11px]">Réalisation des US = Done workflow / Total Done × 100</p>
             <p className="text-[11px] opacity-90">
               = {data.doneByWorkflow} / {totalDone} × 100 = {autonomieDisplay}%
             </p>
@@ -75,7 +75,7 @@ const CompletionRateCard: React.FC<CompletionRateCardProps> = ({ data, isLoading
             </p>
           </div>
         )}>
-          🤖 Taux d&apos;Autonomie <span className="normal-case text-gray-300 font-normal">(E2E)</span>
+          🤖 Taux de réalisation des US
         </KPITooltip>
       </h3>
 

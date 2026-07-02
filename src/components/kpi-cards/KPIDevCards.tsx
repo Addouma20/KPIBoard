@@ -137,7 +137,7 @@ function TooltipKPI3({ statuses, metrics, mode }: { statuses: StatusCount[]; met
   const label = mode === 'ia' ? 'compte workflow IA' : 'développeur humain';
   return (
     <div className="text-[11px] leading-relaxed">
-      <div className="font-semibold mb-1">🤖 KPI 3 — Taux d'Autonomie</div>
+      <div className="font-semibold mb-1">🤖 KPI 3 — Taux de réalisation des US</div>
       <div className="opacity-80 mb-1.5">
         % tickets {doneSt.length > 0 ? `"${doneSt[0]}"` : 'Done'} posés par le <strong>{label}</strong>.
       </div>
@@ -390,8 +390,8 @@ const ProfileCard: React.FC<ProfileCardProps> = ({ mode, metrics, statuses, isLo
     },
     {
       number: 'KPI 3',
-      label: "Taux d'Autonomie",
-      value: pct(isIA ? (metrics?.completionRatePercent ?? null) : metrics?.completionRatePercent !== null ? (100 - (metrics?.completionRatePercent ?? 0)) : null),
+      label: 'Taux de réalisation des US',
+      value: pct(metrics?.completionRatePercent ?? null),
       color: scoreColor(metrics?.completionRatePercent ?? null, 'autonomy'),
       formula: <FormulaKPI3 statuses={statuses} mode={mode} />,
       tooltip: <TooltipKPI3 statuses={statuses} metrics={metrics} mode={mode} />,
@@ -465,14 +465,16 @@ const KPIDevCards: React.FC<KPIDevCardsProps> = ({ projectKey, startDate, endDat
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!projectKey || !startDate || !endDate) return;
+    if (!sprintId && (!projectKey || !startDate || !endDate)) return;
     let cancelled = false;
 
     const fetch_ = async () => {
       setIsLoading(true);
       setError(null);
       try {
-        const params = new URLSearchParams({ projectKey, startDate, endDate });
+        const params = sprintId
+          ? new URLSearchParams({ sprintId: String(sprintId) })
+          : new URLSearchParams({ projectKey, startDate, endDate });
         const res = await fetch(`/api/kpi/ia-comparison?${params}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json: IAComparisonResult = await res.json();
@@ -499,7 +501,7 @@ const KPIDevCards: React.FC<KPIDevCardsProps> = ({ projectKey, startDate, endDat
 
     fetch_();
     return () => { cancelled = true; };
-  }, [projectKey, startDate, endDate, onKPIValues]);
+  }, [projectKey, startDate, endDate, sprintId, onKPIValues]);
 
   return (
     <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 shadow-card">

@@ -33,7 +33,7 @@ const PIPELINE_ORDER: StatusCount['category'][] = ['todo', 'in_progress', 'revie
 const KPI_BRACKETS = [
   {
     id: 'kpi3',
-    label: 'KPI 3 — Taux d\'Autonomie',
+    label: 'KPI 3 — Taux de réalisation des US',
     description: '% tickets clos sans que l\'humain touche au code',
     fromCategory: 'todo' as StatusCount['category'],
     toCategory: 'done' as StatusCount['category'],

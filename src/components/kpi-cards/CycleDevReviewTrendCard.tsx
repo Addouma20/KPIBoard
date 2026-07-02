@@ -1,7 +1,7 @@
 /**
  * CycleDevReviewTrendCard
  *
- * Évolution sur les 5 derniers sprints de :
+ * Évolution sur les 10 derniers sprints de :
  *  • Cycle Dev Time moyen (courbe bleue, axe gauche, en jours ouvrés)
  *  • Σ allers-retours review US (courbe rouge, axe droit, nb total)
  */
@@ -33,6 +33,7 @@ interface CycleDevReviewTrendCardProps {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const BUSINESS_HOURS_PER_DAY = 9;
+const TREND_LAST_SPRINTS = 10;
 
 function shortName(name: string): string {
   const match = name.match(/Sprint\s*\d+(?:\.\d+)?/i);
@@ -92,7 +93,7 @@ const CycleDevReviewTrendCard: React.FC<CycleDevReviewTrendCardProps> = ({ board
       setIsLoading(true);
       setError(null);
       try {
-        const res = await fetch(`/api/kpi/trend?boardId=${encodeURIComponent(boardId)}&last=5`);
+        const res = await fetch(`/api/kpi/trend?boardId=${encodeURIComponent(boardId)}&last=${TREND_LAST_SPRINTS}`);
         if (!res.ok) {
           const body = await res.json().catch(() => null);
           throw new Error(body?.error?.message ?? `Erreur HTTP ${res.status}`);
@@ -153,7 +154,7 @@ const CycleDevReviewTrendCard: React.FC<CycleDevReviewTrendCardProps> = ({ board
       <div className="flex items-center justify-between mb-1">
         <span className="text-base font-semibold text-gray-800">📉 Évolution Cycle Dev &amp; Reviews</span>
         <span className="text-[11px] text-gray-500 bg-gray-50 border border-gray-200 rounded-full px-2 py-0.5">
-          5 derniers sprints
+          10 derniers sprints
         </span>
       </div>
       <p className="text-[11px] text-gray-400 mb-4">

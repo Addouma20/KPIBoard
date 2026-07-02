@@ -27,6 +27,10 @@ interface VisibleProfileSelection {
   totalStories: number;
 }
 
+type IAComparisonScope =
+  | { sprintId: number }
+  | { projectKey: string; startDate: string; endDate: string };
+
 function buildMetrics(
   data: Awaited<ReturnType<typeof calculateKanbanAllKPIs>> extends Result<infer T> ? T : never,
 ): IAComparisonMetrics {
@@ -83,10 +87,35 @@ function extractContributors(issue: JiraIssue): string[] {
   return [...authors];
 }
 
+function isBugTypeName(typeName: string): boolean {
+  const lower = typeName.toLowerCase();
+  return lower === 'bug' || lower === 'bogue';
+}
+
+function countLocalBugsForStory(issue: JiraIssue): number {
+  const bugKeys = new Set<string>();
+
+  for (const link of issue.fields.issuelinks) {
+    const linked = link.inwardIssue ?? link.outwardIssue;
+    if (linked && isBugTypeName(linked.fields.issuetype.name)) {
+      bugKeys.add(linked.key);
+    }
+  }
+
+  for (const subtask of issue.fields.subtasks) {
+    if (isBugTypeName(subtask.fields.issuetype.name)) {
+      bugKeys.add(subtask.key);
+    }
+  }
+
+  return bugKeys.size;
+}
+
 function buildUSDetailRow(
   issue: JiraIssue,
   cycleDevTimeHours: number | null,
   reviewBackAndForthCount: number | null,
+  bugsCount: number,
 ): USDevDetailRow {
   return {
     key: issue.key,
@@ -94,7 +123,7 @@ function buildUSDetailRow(
     status: issue.fields.status.name,
     cycleDevTimeHours,
     cycleDevTimeDays: cycleDevTimeHours !== null ? Math.round((cycleDevTimeHours / 9) * 10) / 10 : null,
-    storyPoints: issue.fields.story_points ?? null,
+    bugsCount,
     assignee: issue.fields.assignee?.displayName ?? 'Non assigné',
     contributors: extractContributors(issue),
     reviewBackAndForthCount,
@@ -111,7 +140,8 @@ async function buildUSDetails(
       const leadResult = await calculateLeadCycleTime(jiraClient, issue.key, { ...DEFAULT_OPTIONS, isIA });
       const cycleDevTimeHours = leadResult.success ? leadResult.data.cycleDevTimeHours : null;
       const reviewBackAndForthCount = leadResult.success ? leadResult.data.reviewBackAndForthCount : null;
-      return buildUSDetailRow(issue, cycleDevTimeHours, reviewBackAndForthCount);
+      const bugsCount = countLocalBugsForStory(issue);
+      return buildUSDetailRow(issue, cycleDevTimeHours, reviewBackAndForthCount, bugsCount);
     }),
   );
 
@@ -139,15 +169,28 @@ async function buildVisibleProfileSelection(
 
 export async function calculateIAComparison(
   jiraClient: JiraClient,
-  projectKey: string,
-  startDate: string,
-  endDate: string,
+  scope: IAComparisonScope,
 ): Promise<Result<IAComparisonResult>> {
-  const allIssuesResult = await jiraClient.getKanbanIssues(projectKey, startDate, endDate);
-  if (!allIssuesResult.success) return allIssuesResult;
-  const allIssues = allIssuesResult.data;
+  let allIssues: JiraIssue[];
+  let periodLabel: string;
 
-  const aiIssuesResult = await jiraClient.getAIAgentIssues({ projectKey, startDate, endDate });
+  if ('sprintId' in scope) {
+    const allIssuesResult = await jiraClient.getSprintIssues(scope.sprintId);
+    if (!allIssuesResult.success) return allIssuesResult;
+    allIssues = allIssuesResult.data;
+    periodLabel = `Sprint ${scope.sprintId}`;
+  } else {
+    const allIssuesResult = await jiraClient.getKanbanIssues(scope.projectKey, scope.startDate, scope.endDate);
+    if (!allIssuesResult.success) return allIssuesResult;
+    allIssues = allIssuesResult.data;
+    periodLabel = `${scope.startDate} → ${scope.endDate}`;
+  }
+
+  const aiIssuesResult = await jiraClient.getAIAgentIssues(
+    'sprintId' in scope
+      ? { sprintId: scope.sprintId }
+      : { projectKey: scope.projectKey, startDate: scope.startDate, endDate: scope.endDate },
+  );
   if (!aiIssuesResult.success) return aiIssuesResult;
   const aiIssueKeys = new Set(aiIssuesResult.data.map((i) => i.key));
 
@@ -159,23 +202,21 @@ export async function calculateIAComparison(
     buildVisibleProfileSelection(jiraClient, nonIAIssues, false),
   ]);
 
-  const periodLabel = `${startDate} → ${endDate}`;
-
   const [iaResult, nonIAResult] = await Promise.all([
     calculateKanbanAllKPIs(
       jiraClient,
-      projectKey,
-      startDate,
-      endDate,
+      'projectKey' in scope ? scope.projectKey : '',
+      'startDate' in scope ? scope.startDate : '',
+      'endDate' in scope ? scope.endDate : '',
       iaVisible.visibleStoryIssues,
       `${periodLabel} — IA`,
       true,
     ),
     calculateKanbanAllKPIs(
       jiraClient,
-      projectKey,
-      startDate,
-      endDate,
+      'projectKey' in scope ? scope.projectKey : '',
+      'startDate' in scope ? scope.startDate : '',
+      'endDate' in scope ? scope.endDate : '',
       nonIAVisible.visibleStoryIssues,
       `${periodLabel} — Non-IA`,
       false,
@@ -227,9 +268,8 @@ export async function calculateIAComparison(
     });
   }
 
-  const totalStories = iaVisible.totalStories + nonIAVisible.totalStories;
-  const hiddenStories = iaVisible.hiddenCount + nonIAVisible.hiddenCount;
-  const dataQuality = assessDataQuality(totalStories, 0, hiddenStories);
+  const visibleStories = iaVisible.visibleDetails.length + nonIAVisible.visibleDetails.length;
+  const dataQuality = assessDataQuality(visibleStories, 0, 0);
 
   return success({
     periodLabel,
@@ -247,7 +287,7 @@ export async function calculateROIMetrics(
   startDate: string,
   endDate: string,
 ): Promise<Result<ROIMetrics>> {
-  const compResult = await calculateIAComparison(jiraClient, projectKey, startDate, endDate);
+  const compResult = await calculateIAComparison(jiraClient, { projectKey, startDate, endDate });
   if (!compResult.success) return compResult;
 
   const { ia, nonIA, periodLabel } = compResult.data;
