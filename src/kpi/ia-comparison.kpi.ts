@@ -59,6 +59,47 @@ function buildMetrics(
   };
 }
 
+interface DerivedReviewMetrics {
+  firstTimeRightPercent: number | null;
+  avgReworkCount: number | null;
+  totalReworkCount: number | null;
+  totalMRWithReviewData: number | null;
+  avgMRIterations: number | null;
+}
+
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function buildReviewMetricsFromVisibleDetails(details: USDevDetailRow[]): DerivedReviewMetrics {
+  const reviewValues = details
+    .map((row) => row.reviewBackAndForthCount)
+    .filter((value): value is number => value !== null);
+
+  const totalMRWithReviewData = reviewValues.length;
+  if (totalMRWithReviewData === 0) {
+    return {
+      firstTimeRightPercent: null,
+      avgReworkCount: null,
+      totalReworkCount: null,
+      totalMRWithReviewData,
+      avgMRIterations: null,
+    };
+  }
+
+  const firstTimeRightCount = reviewValues.filter((value) => value === 0).length;
+  const totalReworkCount = reviewValues.reduce((sum, value) => sum + value, 0);
+  const avgReworkCount = round1(totalReworkCount / totalMRWithReviewData);
+
+  return {
+    firstTimeRightPercent: round1((firstTimeRightCount / totalMRWithReviewData) * 100),
+    avgReworkCount,
+    totalReworkCount,
+    totalMRWithReviewData,
+    avgMRIterations: round1(avgReworkCount + 1),
+  };
+}
+
 function deltaPercent(a: number | null, b: number | null): number | null {
   if (a === null || b === null || b === 0) return null;
   return Math.round(((a - b) / b) * 1000) / 10;
@@ -121,6 +162,7 @@ function buildUSDetailRow(
     key: issue.key,
     summary: issue.fields.summary,
     status: issue.fields.status.name,
+    issueType: issue.fields.issuetype.name,
     cycleDevTimeHours,
     cycleDevTimeDays: cycleDevTimeHours !== null ? Math.round((cycleDevTimeHours / 9) * 10) / 10 : null,
     bugsCount,
@@ -148,6 +190,36 @@ async function buildUSDetails(
   return details;
 }
 
+function buildBugDetailRow(issue: JiraIssue): USDevDetailRow {
+  return {
+    key: issue.key,
+    summary: issue.fields.summary,
+    status: issue.fields.status.name,
+    issueType: issue.fields.issuetype.name,
+    cycleDevTimeHours: null,
+    cycleDevTimeDays: null,
+    bugsCount: 0,
+    assignee: issue.fields.assignee?.displayName ?? 'Non assigné',
+    contributors: extractContributors(issue),
+    reviewBackAndForthCount: null,
+  };
+}
+
+async function buildDisplayProfileDetails(
+  jiraClient: JiraClient,
+  issues: JiraIssue[],
+  isIA: boolean,
+): Promise<USDevDetailRow[]> {
+  const storyIssues = issues.filter(isUserStory);
+  const bugIssues = issues.filter((issue) => isBugTypeName(issue.fields.issuetype.name));
+  const [storyDetails, bugDetails] = await Promise.all([
+    buildUSDetails(jiraClient, storyIssues, isIA),
+    Promise.resolve(bugIssues.map(buildBugDetailRow)),
+  ]);
+
+  return [...storyDetails, ...bugDetails];
+}
+
 async function buildVisibleProfileSelection(
   jiraClient: JiraClient,
   issues: JiraIssue[],
@@ -165,6 +237,19 @@ async function buildVisibleProfileSelection(
     hiddenCount: storyIssues.length - visibleDetails.length,
     totalStories: storyIssues.length,
   };
+}
+
+/**
+ * Returns only stories for which Cycle Dev can be computed.
+ * Keep this aligned with the US detail card visibility logic.
+ */
+export async function selectVisibleStoryIssuesByCycleDev(
+  jiraClient: JiraClient,
+  issues: JiraIssue[],
+  isIA: boolean,
+): Promise<JiraIssue[]> {
+  const selection = await buildVisibleProfileSelection(jiraClient, issues, isIA);
+  return selection.visibleStoryIssues;
 }
 
 export async function calculateIAComparison(
@@ -228,6 +313,21 @@ export async function calculateIAComparison(
 
   const ia = buildMetrics(iaResult.data);
   const nonIA = buildMetrics(nonIAResult.data);
+  const iaReviewMetrics = buildReviewMetricsFromVisibleDetails(iaVisible.visibleDetails);
+  const nonIAReviewMetrics = buildReviewMetricsFromVisibleDetails(nonIAVisible.visibleDetails);
+
+  // Keep KPI 1/2 aligned with the same review source used by the US detail table.
+  ia.firstTimeRightPercent = iaReviewMetrics.firstTimeRightPercent;
+  ia.avgReworkCount = iaReviewMetrics.avgReworkCount;
+  ia.totalReworkCount = iaReviewMetrics.totalReworkCount;
+  ia.totalMRWithReviewData = iaReviewMetrics.totalMRWithReviewData;
+  ia.avgMRIterations = iaReviewMetrics.avgMRIterations;
+
+  nonIA.firstTimeRightPercent = nonIAReviewMetrics.firstTimeRightPercent;
+  nonIA.avgReworkCount = nonIAReviewMetrics.avgReworkCount;
+  nonIA.totalReworkCount = nonIAReviewMetrics.totalReworkCount;
+  nonIA.totalMRWithReviewData = nonIAReviewMetrics.totalMRWithReviewData;
+  nonIA.avgMRIterations = nonIAReviewMetrics.avgMRIterations;
 
   // Hard align profile counts with visible card rows.
   ia.totalUS = iaVisible.visibleDetails.length;
@@ -352,15 +452,19 @@ export async function calculateIAUSDetails(
 
   const { iaIssues, nonIAIssues } = splitByAIIssueKeys(allIssues, aiIssueKeys);
 
-  const [iaVisible, nonIAVisible] = await Promise.all([
+  const [iaVisible, nonIAVisible, iaDisplayIssues, nonIADisplayIssues] = await Promise.all([
     buildVisibleProfileSelection(jiraClient, iaIssues, true),
     buildVisibleProfileSelection(jiraClient, nonIAIssues, false),
+    buildDisplayProfileDetails(jiraClient, iaIssues, true),
+    buildDisplayProfileDetails(jiraClient, nonIAIssues, false),
   ]);
 
   return success({
     periodLabel,
     iaIssues: iaVisible.visibleDetails,
     nonIAIssues: nonIAVisible.visibleDetails,
+    iaDisplayIssues,
+    nonIADisplayIssues,
     iaHiddenCount: iaVisible.hiddenCount,
     nonIAHiddenCount: nonIAVisible.hiddenCount,
     iaTotalStories: iaVisible.totalStories,

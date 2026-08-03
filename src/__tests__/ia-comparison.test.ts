@@ -3,7 +3,11 @@ import type { JiraIssue } from '../types/jira.types';
 import { JiraClient } from '../clients/jira-client';
 import * as kanbanKpi from '../kpi/kanban-kpi';
 import * as leadCycleKpi from '../kpi/lead-cycle-time.kpi';
-import { calculateIAComparison, calculateIAUSDetails } from '../kpi/ia-comparison.kpi';
+import {
+  calculateIAComparison,
+  calculateIAUSDetails,
+  selectVisibleStoryIssuesByCycleDev,
+} from '../kpi/ia-comparison.kpi';
 
 function makeIssue(key: string, issueType = 'Story'): JiraIssue {
   return {
@@ -81,10 +85,39 @@ describe('ia-comparison visible US filtering', () => {
 
     expect(result.data.iaIssues.map((row) => row.key)).toEqual(['IA-1']);
     expect(result.data.nonIAIssues.map((row) => row.key)).toEqual(['H-1']);
+    expect(result.data.iaDisplayIssues.map((row) => row.key)).toEqual(['IA-1', 'IA-2', 'BUG-1']);
+    expect(result.data.nonIADisplayIssues.map((row) => row.key)).toEqual(['H-1']);
+    expect(result.data.iaDisplayIssues.find((row) => row.key === 'IA-2')?.cycleDevTimeDays).toBeNull();
+    expect(result.data.iaDisplayIssues.find((row) => row.key === 'BUG-1')?.issueType).toBe('Bug');
     expect(result.data.iaHiddenCount).toBe(1);
     expect(result.data.nonIAHiddenCount).toBe(0);
     expect(result.data.iaTotalStories).toBe(2);
     expect(result.data.nonIATotalStories).toBe(1);
+  });
+
+  it('selectVisibleStoryIssuesByCycleDev returns only stories with non-null Cycle Dev', async () => {
+    const mockClient = makeMockClient();
+    const issues = [
+      makeIssue('IA-1', 'Story'),
+      makeIssue('IA-2', 'Story'),
+      makeIssue('BUG-1', 'Bug'),
+    ];
+
+    vi.spyOn(leadCycleKpi, 'calculateLeadCycleTime').mockImplementation((_client, issueKey: string) => {
+      if (issueKey === 'IA-1') {
+        return Promise.resolve({
+          success: true,
+          data: { cycleDevTimeHours: 9, reviewBackAndForthCount: 0 },
+        } as any);
+      }
+      return Promise.resolve({
+        success: true,
+        data: { cycleDevTimeHours: null, reviewBackAndForthCount: null },
+      } as any);
+    });
+
+    const visible = await selectVisibleStoryIssuesByCycleDev(mockClient, issues, true);
+    expect(visible.map((issue) => issue.key)).toEqual(['IA-1']);
   });
 
   it('calculateIAComparison computes KPIs on the same visible subset only', async () => {
@@ -165,6 +198,14 @@ describe('ia-comparison visible US filtering', () => {
     expect(result.data.nonIA.totalUS).toBe(1);
     expect(result.data.ia.cycleDevUSCount).toBe(1);
     expect(result.data.nonIA.cycleDevUSCount).toBe(1);
+    expect(result.data.ia.firstTimeRightPercent).toBe(0);
+    expect(result.data.nonIA.firstTimeRightPercent).toBe(100);
+    expect(result.data.ia.avgReworkCount).toBe(1);
+    expect(result.data.nonIA.avgReworkCount).toBe(0);
+    expect(result.data.ia.totalReworkCount).toBe(1);
+    expect(result.data.nonIA.totalReworkCount).toBe(0);
+    expect(result.data.ia.totalMRWithReviewData).toBe(1);
+    expect(result.data.nonIA.totalMRWithReviewData).toBe(1);
     expect(result.data.dataQuality.totalIssues).toBe(2);
     expect(result.data.dataQuality.missingData).toBe(0);
     expect(result.data.dataQuality.confidence).toBe('low');

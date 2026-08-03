@@ -377,6 +377,7 @@ export interface USDevDetailRow {
   key: string;
   summary: string;
   status: string;
+  issueType: string;
   cycleDevTimeHours: number | null;
   cycleDevTimeDays: number | null;
   bugsCount: number;
@@ -390,6 +391,8 @@ export interface IAUSDetailResult {
   periodLabel: string;
   iaIssues: USDevDetailRow[];
   nonIAIssues: USDevDetailRow[];
+  iaDisplayIssues: USDevDetailRow[];
+  nonIADisplayIssues: USDevDetailRow[];
   iaHiddenCount: number;
   nonIAHiddenCount: number;
   iaTotalStories: number;

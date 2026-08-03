@@ -47,19 +47,16 @@ const USDevDetailCard: React.FC<USDevDetailCardProps> = ({ mode, projectKey, sta
 
   const isIA = mode === 'ia';
   const icon = isIA ? '🤖' : '👤';
-  const title = isIA ? 'US Dev IA' : 'US Dev Humain';
+  const title = isIA ? 'US Dev IA Workflow' : 'US Dev Humain/IA GEN';
   const borderColor = isIA ? '#a855f7' : '#3b82f6';
   const bgGradient = isIA
     ? 'linear-gradient(135deg, #faf5ff 0%, #f5f3ff 100%)'
     : 'linear-gradient(135deg, #eff6ff 0%, #f0f9ff 100%)';
 
   const allIssues: USDevDetailRow[] = data
-    ? (isIA ? data.iaIssues : data.nonIAIssues)
+    ? (isIA ? data.iaDisplayIssues ?? data.iaIssues : data.nonIADisplayIssues ?? data.nonIAIssues)
     : [];
   const issues = allIssues;
-  const hiddenCount = data
-    ? (isIA ? data.iaHiddenCount : data.nonIAHiddenCount)
-    : 0;
 
   if (isLoading) {
     return (
@@ -103,13 +100,8 @@ const USDevDetailCard: React.FC<USDevDetailCardProps> = ({ mode, projectKey, sta
             className="text-xs font-semibold px-2 py-0.5 rounded-full"
             style={{ background: `${borderColor}15`, color: borderColor }}
           >
-            {issues.length} US avec Cycle Dev
+            {issues.length} issue{issues.length > 1 ? 's' : ''}
           </span>
-          {hiddenCount > 0 && (
-            <span className="text-xs text-amber-500 font-medium">
-              ({hiddenCount} masquée{hiddenCount > 1 ? 's' : ''})
-            </span>
-          )}
         </div>
       </div>
 
@@ -138,7 +130,10 @@ const USDevDetailCard: React.FC<USDevDetailCardProps> = ({ mode, projectKey, sta
                 <tr key={us.key} className="border-b border-slate-50 last:border-0 hover:bg-white/50">
                   <td className="py-2.5 pr-3">
                     <div className="flex flex-col">
-                      <span className="text-xs font-semibold" style={{ color: borderColor }}>{us.key}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-semibold" style={{ color: borderColor }}>{us.key}</span>
+                        <IssueTypeBadge issueType={us.issueType} />
+                      </div>
                       <span className="text-xs text-slate-600 truncate max-w-[220px]" title={us.summary}>
                         {us.summary}
                       </span>
@@ -233,6 +228,21 @@ function CycleDevBadge({ days }: { days: number | null }) {
       style={{ background: `${color}15`, color }}
     >
       {formatDays(days)}
+    </span>
+  );
+}
+
+function IssueTypeBadge({ issueType }: { issueType: string }) {
+  const isBug = issueType.toLowerCase() === 'bug' || issueType.toLowerCase() === 'bogue';
+  const label = isBug ? 'Bug' : 'US';
+  const color = isBug ? '#ef4444' : '#0f766e';
+
+  return (
+    <span
+      className="inline-block rounded px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap"
+      style={{ background: `${color}15`, color, border: `1px solid ${color}30` }}
+    >
+      {label}
     </span>
   );
 }
