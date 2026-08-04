@@ -9,7 +9,12 @@ import { calculateKanbanAllKPIs, calculateKanbanDevRanking } from '../kpi/kanban
 import { calculateStatusDistribution, calculateKanbanStatusDistribution } from '../kpi/status-distribution.kpi';
 import { calculateKanbanTrend } from '../kpi/kanban-trend.kpi';
 import { generateAllInsights } from '../kpi/insights';
-import { calculateIAComparison, calculateROIMetrics } from '../kpi/ia-comparison.kpi';
+import {
+  calculateIAComparison,
+  calculateROIMetrics,
+  calculateIAUSDetails,
+  selectVisibleStoryIssuesByCycleDev,
+} from '../kpi/ia-comparison.kpi';
 import { isUserStory } from '../types/jira.types';
 import type { Result } from '../types';
 
@@ -202,20 +207,42 @@ router.get('/trend', async (req: Request, res: Response) => {
 
   const points = await Promise.all(
     sprints.map(async (sprint) => {
-      const [cr, mr, lct, bugs] = await Promise.all([
+      const [cr, mr, lct, bugs, visibleUS] = await Promise.all([
         calculateUSCompletionRate(client, sprint.id, serviceAccount),
         calculateSprintMRIterations(client, sprint.id),
         calculateSprintLeadCycleTime(client, sprint.id),
         calculateSprintBugs(client, sprint.id),
+        calculateIAUSDetails(client, { sprintId: sprint.id }),
       ]);
+
+      const visibleRows = visibleUS.success
+        ? [...visibleUS.data.iaIssues, ...visibleUS.data.nonIAIssues]
+        : [];
+
+      const cycleDevValues = visibleRows
+        .map((row) => row.cycleDevTimeHours)
+        .filter((value): value is number => value !== null);
+
+      const avgVisibleCycleDevTimeHours = cycleDevValues.length > 0
+        ? Math.round((cycleDevValues.reduce((sum, value) => sum + value, 0) / cycleDevValues.length) * 10) / 10
+        : null;
+
+      const visibleReworkValues = visibleRows
+        .map((row) => row.reviewBackAndForthCount)
+        .filter((value): value is number => value !== null);
+
+      const totalVisibleReworkCount = visibleReworkValues.length > 0
+        ? visibleReworkValues.reduce((sum, value) => sum + value, 0)
+        : null;
 
       return {
         sprintId: sprint.id,
         sprintName: sprint.name,
         completionRate: cr.success ? cr.data.completionRatePercent : null,
         avgMRIterations: mr.success ? mr.data.averageIterations : null,
+        totalReworkCount: totalVisibleReworkCount,
         avgLeadTimeHours: lct.success ? lct.data.leadTime.averageHours : null,
-        avgCycleDevTimeHours: lct.success ? lct.data.cycleDevTime.averageHours : null,
+        avgCycleDevTimeHours: avgVisibleCycleDevTimeHours,
         bugsPerUSRatio: bugs.success ? bugs.data.bugsPerUSRatio : null,
       };
     }),
@@ -354,7 +381,9 @@ router.get('/ai-agent', async (req: Request, res: Response) => {
   }
 
   const allIssues = issuesResult.data;
-  const result = await calculateKanbanAllKPIs(client, '', '', '', allIssues, periodLabel, true);
+  // Align KPI aggregates with US detail cards: only stories with computable Cycle Dev are visible.
+  const visibleStories = await selectVisibleStoryIssuesByCycleDev(client, allIssues, true);
+  const result = await calculateKanbanAllKPIs(client, '', '', '', visibleStories, periodLabel, true);
   sendResult(res, result);
 });
 
@@ -422,11 +451,37 @@ router.get('/insights', async (req: Request, res: Response) => {
 // --- IA vs Non-IA Comparison ---
 
 router.get('/ia-comparison', async (req: Request, res: Response) => {
+  const sprintId = Number(req.query.sprintId);
+  if (sprintId && !isNaN(sprintId)) {
+    const result = await calculateIAComparison(getClient(), { sprintId });
+    sendResult(res, result);
+    return;
+  }
+
   const params = requireDateRange(req, res);
   if (!params) return;
 
   const result = await calculateIAComparison(
-    getClient(), params.projectKey, params.startDate, params.endDate,
+    getClient(), { projectKey: params.projectKey, startDate: params.startDate, endDate: params.endDate },
+  );
+  sendResult(res, result);
+});
+
+// --- IA vs Non-IA US Details ---
+
+router.get('/ia-us-details', async (req: Request, res: Response) => {
+  const sprintId = Number(req.query.sprintId);
+  if (sprintId && !isNaN(sprintId)) {
+    const result = await calculateIAUSDetails(getClient(), { sprintId });
+    sendResult(res, result);
+    return;
+  }
+
+  const params = requireDateRange(req, res);
+  if (!params) return;
+
+  const result = await calculateIAUSDetails(
+    getClient(), { projectKey: params.projectKey, startDate: params.startDate, endDate: params.endDate },
   );
   sendResult(res, result);
 });

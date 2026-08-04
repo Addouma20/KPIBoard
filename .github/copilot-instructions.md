@@ -70,3 +70,25 @@ src/
 - EPIC-04 : KPI Lead/Cycle Time
 - EPIC-05 : KPI Bugs par US
 - EPIC-06 : Dashboard UI
+
+## Pilotage application via Copilot
+
+Quand l'utilisateur demande de démarrer/arrêter/redémarrer/vérifier l'état de l'application locale, utiliser le skill PowerShell `app-control-skill`.
+
+### Mapping intentions -> commandes
+- Démarrer l'application :
+  1. Charger le skill: `. .\.github\skills\app-control-skill\script.ps1`
+  2. Exécuter: `Start-KPIBoardApp` (ou alias `kpiboard-start`)
+- Arrêter l'application :
+  1. Charger le skill: `. .\.github\skills\app-control-skill\script.ps1`
+  2. Exécuter: `Stop-KPIBoardApp` (ou alias `kpiboard-stop`)
+- Redémarrer l'application :
+  1. Charger le skill: `. .\.github\skills\app-control-skill\script.ps1`
+  2. Exécuter: `Restart-KPIBoardApp` (ou alias `kpiboard-restart`)
+- Vérifier l'état :
+  1. Charger le skill: `. .\.github\skills\app-control-skill\script.ps1`
+  2. Exécuter: `Get-KPIBoardAppStatus` (ou alias `kpiboard-status`)
+
+### Règle d'exécution
+- Ne pas réimplémenter la logique start/stop directement en ligne de commande si le skill est disponible.
+- Toujours passer par le script `.github/skills/app-control-skill/script.ps1` puis la commande dédiée.

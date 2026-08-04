@@ -167,6 +167,31 @@ describe('calculateUSCompletionRate', () => {
     expect(result.data.workflowRatePercent).toBe(50);
   });
 
+  it('treats Ready for delivery as done for autonomy KPI', async () => {
+    client.getSprintUserStories.mockResolvedValue({
+      success: true,
+      data: [
+        makeIssue('US-1', 'Ready for delivery'),
+        makeIssue('US-2', 'In Progress'),
+      ],
+    });
+
+    client.getIssueWithChangelog.mockResolvedValueOnce({
+      success: true,
+      data: makeIssueWithChangelog('US-1', 'Ready for delivery', SERVICE_ACCOUNT),
+    });
+
+    const result = await calculateUSCompletionRate(client as never, 100, SERVICE_ACCOUNT);
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.doneByWorkflow).toBe(1);
+    expect(result.data.doneManually).toBe(0);
+    expect(result.data.remaining).toBe(1);
+    expect(result.data.completionRatePercent).toBe(50);
+    expect(result.data.workflowRatePercent).toBe(100);
+  });
+
   it('returns 0 rates if totalUS === 0', async () => {
     client.getSprintUserStories.mockResolvedValue({
       success: true,

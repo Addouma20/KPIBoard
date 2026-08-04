@@ -389,7 +389,7 @@ describe('calculateSprintBugs', () => {
     }
   });
 
-  it('returns null ratio if 0 US Done', async () => {
+  it('computes ratio on sprint US even when none are Done', async () => {
     const us1 = makeIssue({
       key: 'US-1',
       fields: {
@@ -413,8 +413,9 @@ describe('calculateSprintBugs', () => {
 
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.bugsPerUSRatio).toBeNull();
-      expect(result.data.activeBugsPerUSRatio).toBeNull();
+      // Denominator is total User Stories in sprint (Done + WIP)
+      expect(result.data.bugsPerUSRatio).toBe(1);
+      expect(result.data.activeBugsPerUSRatio).toBe(1);
     }
   });
 

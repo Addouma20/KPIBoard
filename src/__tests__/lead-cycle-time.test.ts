@@ -34,6 +34,30 @@ function makeHistory(
   };
 }
 
+function makeAssigneeHistory(
+  id: string,
+  created: string,
+  toAccountId: string,
+  toDisplayName: string
+): JiraChangelogHistory {
+  return {
+    id,
+    created,
+    author: { displayName: toDisplayName, name: toDisplayName.toLowerCase(), accountId: toAccountId },
+    items: [
+      {
+        field: 'assignee',
+        fieldtype: 'jira',
+        from: null,
+        fromString: null,
+        to: toAccountId,
+        toString: toDisplayName,
+      },
+    ],
+  };
+}
+
+
 function makeIssue(
   key: string,
   summary: string,
@@ -94,6 +118,8 @@ describe('calculateLeadCycleTime', () => {
   beforeEach(() => {
     mockClient = new JiraClient() as JiraClient;
     vi.clearAllMocks();
+    // Default: no AI comment found (cycleDevTimeHours = null unless overridden per test)
+    vi.spyOn(mockClient, 'findFirstAICommentDate').mockResolvedValue(null);
   });
 
   it('calculates correct Lead Time between Ready and Done', async () => {
@@ -121,6 +147,134 @@ describe('calculateLeadCycleTime', () => {
     expect(result.data.doneDate).toBe('2026-04-02T10:00:00.000Z');
     // Lead Time = 25 hours (Apr 1 09:00 → Apr 2 10:00)
     expect(result.data.leadTimeHours).toBe(25);
+  });
+
+  it('calculates Cycle Dev Time from first In Progress to first In Review (IA mode too)', async () => {
+    const histories = [
+      makeHistory('1', '2026-04-01T09:00:00.000Z', 'To Do', 'Ready'),
+      makeHistory('2', '2026-04-01T10:00:00.000Z', 'Ready', 'In Progress'),
+      // Dev assigns themselves the card at 09:00 on Apr 2
+      makeAssigneeHistory('3', '2026-04-02T09:00:00.000Z', 'dev-1', 'Dev User'),
+      makeHistory('4', '2026-04-02T13:00:00.000Z', 'In Progress', 'In Review'),
+      makeHistory('5', '2026-04-02T17:00:00.000Z', 'In Review', 'Done'),
+    ];
+
+    const issue = makeIssue('PROJ-CDT', 'Cycle Dev Time Test', histories);
+    vi.spyOn(mockClient, 'getIssueWithChangelog').mockResolvedValue({
+      success: true,
+      data: issue,
+    });
+    // AI comment posted at Apr 2 11:00 (between self-assignment and In Review)
+    vi.spyOn(mockClient, 'findFirstAICommentDate').mockResolvedValue('2026-04-02T11:00:00.000Z');
+
+    const result = await calculateLeadCycleTime(mockClient, 'PROJ-CDT', { ...testOptions, isIA: true });
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+
+    // Assigned/AI dates are still exposed for IA analytics
+    expect(result.data.assignedToMeDate).toBe('2026-04-02T09:00:00.000Z');
+    expect(result.data.aiCommentDate).toBe('2026-04-02T11:00:00.000Z');
+    // Unified formula: first In Progress (Apr 1 10:00) → first In Review (Apr 2 13:00)
+    expect(result.data.cycleDevTimeHours).toBe(27);
+    expect(result.data.devActiveTimeHours).toBe(27);
+  });
+
+  it('returns null cycleDevTimeHours when no AI comment found', async () => {
+    const histories = [
+      makeHistory('1', '2026-04-01T09:00:00.000Z', 'To Do', 'Ready'),
+      makeHistory('2', '2026-04-01T10:00:00.000Z', 'Ready', 'In Progress'),
+      makeAssigneeHistory('3', '2026-04-01T10:30:00.000Z', 'dev-1', 'Dev User'),
+      makeHistory('4', '2026-04-01T16:00:00.000Z', 'In Progress', 'Done'),
+    ];
+
+    const issue = makeIssue('PROJ-NOAI', 'No AI comment', histories);
+    vi.spyOn(mockClient, 'getIssueWithChangelog').mockResolvedValue({
+      success: true,
+      data: issue,
+    });
+    // findFirstAICommentDate already mocked to null in beforeEach
+
+    const result = await calculateLeadCycleTime(mockClient, 'PROJ-NOAI', { ...testOptions, isIA: true });
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+
+    expect(result.data.assignedToMeDate).toBe('2026-04-01T10:30:00.000Z');
+    expect(result.data.cycleDevTimeHours).toBeNull();
+    expect(result.data.devActiveTimeHours).toBeNull();
+  });
+
+  it('returns null cycleDevTimeHours when card was never assigned (IA mode)', async () => {
+    const histories = [
+      makeHistory('1', '2026-04-01T09:00:00.000Z', 'To Do', 'Ready'),
+      makeHistory('2', '2026-04-01T10:00:00.000Z', 'Ready', 'In Progress'),
+      makeHistory('3', '2026-04-01T16:00:00.000Z', 'In Progress', 'Done'),
+    ];
+
+    const issue = makeIssue('PROJ-NOASSIGN', 'Never assigned', histories);
+    vi.spyOn(mockClient, 'getIssueWithChangelog').mockResolvedValue({
+      success: true,
+      data: issue,
+    });
+    vi.spyOn(mockClient, 'findFirstAICommentDate').mockResolvedValue('2026-04-01T14:00:00.000Z');
+
+    const result = await calculateLeadCycleTime(mockClient, 'PROJ-NOASSIGN', { ...testOptions, isIA: true });
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+
+    expect(result.data.assignedToMeDate).toBeNull();
+    expect(result.data.cycleDevTimeHours).toBeNull();
+  });
+
+  it('calculates Cycle Dev Time for human dev: firstInProgressDate → firstInReviewDate', async () => {
+    const histories = [
+      makeHistory('1', '2026-04-01T09:00:00.000Z', 'To Do', 'Ready'),
+      makeHistory('2', '2026-04-01T10:00:00.000Z', 'Ready', 'In Progress'),
+      // 6 hours of dev work
+      makeHistory('3', '2026-04-01T16:00:00.000Z', 'In Progress', 'In Review'),
+      makeHistory('4', '2026-04-01T20:00:00.000Z', 'In Review', 'Done'),
+    ];
+
+    const issue = makeIssue('PROJ-HUMAN', 'Human dev US', histories);
+    vi.spyOn(mockClient, 'getIssueWithChangelog').mockResolvedValue({
+      success: true,
+      data: issue,
+    });
+
+    const result = await calculateLeadCycleTime(mockClient, 'PROJ-HUMAN', { ...testOptions, isIA: false });
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+
+    // Human CycleDevTime = firstInProgress (10:00) → firstInReview (16:00) = 6h
+    expect(result.data.inProgressDate).toBe('2026-04-01T10:00:00.000Z');
+    expect(result.data.reviewDate).toBe('2026-04-01T16:00:00.000Z');
+    expect(result.data.cycleDevTimeHours).toBe(6);
+  });
+
+  it('returns null cycleDevTimeHours for human dev when no In Review transition', async () => {
+    const histories = [
+      makeHistory('1', '2026-04-01T09:00:00.000Z', 'To Do', 'Ready'),
+      makeHistory('2', '2026-04-01T10:00:00.000Z', 'Ready', 'In Progress'),
+      // Goes directly to Done (no review)
+      makeHistory('3', '2026-04-01T16:00:00.000Z', 'In Progress', 'Done'),
+    ];
+
+    const issue = makeIssue('PROJ-HUMAN-NOREV', 'Human no review', histories);
+    vi.spyOn(mockClient, 'getIssueWithChangelog').mockResolvedValue({
+      success: true,
+      data: issue,
+    });
+
+    const result = await calculateLeadCycleTime(mockClient, 'PROJ-HUMAN-NOREV', { ...testOptions, isIA: false });
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+
+    expect(result.data.reviewDate).toBeNull();
+    expect(result.data.cycleDevTimeHours).toBeNull();
   });
 
   it('returns isWIP=true if US not Done', async () => {
@@ -261,6 +415,58 @@ describe('calculateLeadCycleTime', () => {
     // Creation (Apr 1 09:00) → Done (Apr 2 09:00) = 24 calendar hours (businessDaysOnly: false)
     expect(result.data.leadTimeHours).toBe(24);
     expect(result.data.leadTimeBusinessDays).toBeCloseTo(2.7, 1);
+  });
+
+  it('reviewBackAndForthCount is null when ticket never passed through In Review', async () => {
+    const histories = [
+      makeHistory('1', '2026-04-01T09:00:00.000Z', 'To Do', 'In Progress'),
+      makeHistory('2', '2026-04-02T09:00:00.000Z', 'In Progress', 'Done'),
+    ];
+    const issue = makeIssue('PROJ-AR-1', 'No review', histories);
+    vi.spyOn(mockClient, 'getIssueWithChangelog').mockResolvedValue({ success: true, data: issue });
+    vi.spyOn(mockClient, 'findFirstAICommentDate').mockResolvedValue(null);
+
+    const result = await calculateLeadCycleTime(mockClient, 'PROJ-AR-1', testOptions);
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.reviewBackAndForthCount).toBeNull();
+  });
+
+  it('reviewBackAndForthCount is 0 when ticket goes In Review → Done without returning', async () => {
+    const histories = [
+      makeHistory('1', '2026-04-01T09:00:00.000Z', 'To Do', 'In Progress'),
+      makeHistory('2', '2026-04-01T16:00:00.000Z', 'In Progress', 'In Review'),
+      makeHistory('3', '2026-04-02T10:00:00.000Z', 'In Review', 'Done'),
+    ];
+    const issue = makeIssue('PROJ-AR-2', 'First-time right', histories);
+    vi.spyOn(mockClient, 'getIssueWithChangelog').mockResolvedValue({ success: true, data: issue });
+    vi.spyOn(mockClient, 'findFirstAICommentDate').mockResolvedValue(null);
+
+    const result = await calculateLeadCycleTime(mockClient, 'PROJ-AR-2', testOptions);
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.reviewBackAndForthCount).toBe(0);
+  });
+
+  it('reviewBackAndForthCount is 1 when ticket returns once from In Review to In Progress', async () => {
+    const histories = [
+      makeHistory('1', '2026-04-01T09:00:00.000Z', 'To Do', 'In Progress'),
+      makeHistory('2', '2026-04-01T16:00:00.000Z', 'In Progress', 'In Review'),
+      makeHistory('3', '2026-04-01T18:00:00.000Z', 'In Review', 'In Progress'),
+      makeHistory('4', '2026-04-02T09:00:00.000Z', 'In Progress', 'In Review'),
+      makeHistory('5', '2026-04-02T14:00:00.000Z', 'In Review', 'Done'),
+    ];
+    const issue = makeIssue('PROJ-AR-3', 'One back-and-forth', histories);
+    vi.spyOn(mockClient, 'getIssueWithChangelog').mockResolvedValue({ success: true, data: issue });
+    vi.spyOn(mockClient, 'findFirstAICommentDate').mockResolvedValue(null);
+
+    const result = await calculateLeadCycleTime(mockClient, 'PROJ-AR-3', testOptions);
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.reviewBackAndForthCount).toBe(1);
   });
 });
 

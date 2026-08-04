@@ -29,8 +29,8 @@ type AIAgentKPIGridProps =
   | { mode: 'kanban'; projectKey: string; startDate: string; endDate: string };
 
 const CardFallback: React.FC = () => (
-  <div className="flex h-56 items-center justify-center rounded-2xl border border-gray-100 bg-white shadow-sm">
-    <div className="h-6 w-6 animate-spin rounded-full border-2 border-purple-500 border-t-transparent" />
+  <div className="flex h-56 items-center justify-center rounded-xl border border-gray-200 bg-white shadow-card">
+    <div className="h-6 w-6 animate-spin rounded-full border-2 border-orange-500 border-t-transparent" aria-hidden="true" />
   </div>
 );
 
@@ -78,7 +78,7 @@ const AIAgentKPIGrid: React.FC<AIAgentKPIGridProps> = (props) => {
 
   if (error) {
     return (
-      <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+      <div role="alert" className="rounded-lg border border-error-500/30 bg-error-100 p-4 text-sm text-error-500 font-medium">
         Erreur lors du chargement des KPIs Agent IA : {error}
       </div>
     );
@@ -88,22 +88,6 @@ const AIAgentKPIGrid: React.FC<AIAgentKPIGridProps> = (props) => {
 
   return (
     <div className="space-y-6">
-      {/* Banner */}
-      <div className="flex items-center gap-3 rounded-lg border border-purple-200 bg-purple-50 px-4 py-3 text-sm text-purple-800">
-        <span className="text-xl">🤖</span>
-        <div>
-          <span className="font-semibold">US travaillées par l'agent IA</span>
-          {data && (
-            <span className="ml-2 text-purple-600">
-              — {issueCount !== null ? `${issueCount} US détectées` : 'Analyse en cours…'}
-              {' · '}
-              <span className="italic">{data.periodLabel}</span>
-            </span>
-          )}
-          {isLoading && <span className="ml-2 italic text-purple-400">Chargement…</span>}
-        </div>
-      </div>
-
       {/* Empty state */}
       {!isLoading && data && issueCount === 0 && (
         <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-8 text-center text-sm text-gray-500">
@@ -114,39 +98,41 @@ const AIAgentKPIGrid: React.FC<AIAgentKPIGridProps> = (props) => {
       {/* KPI cards (same layout as main view) */}
       {(isLoading || (data && issueCount !== 0)) && (
         <>
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            <React.Suspense fallback={<CardFallback />}>
-              <CompletionRateCard
-                data={data?.completionRate ?? null}
-                isLoading={isLoading}
-                error={data?.completionRate === null ? kpiError('completion-rate') ?? null : null}
-              />
-            </React.Suspense>
-            <React.Suspense fallback={<CardFallback />}>
-              <MRIterationsCard
-                data={data?.mrIterations ?? null}
-                isLoading={isLoading}
-                error={data?.mrIterations === null ? kpiError('mr-iterations') ?? null : null}
-              />
-            </React.Suspense>
-          </div>
+          {/* Card 1: Completion Rate */}
+          <React.Suspense fallback={<CardFallback />}>
+            <CompletionRateCard
+              data={data?.completionRate ?? null}
+              isLoading={isLoading}
+              error={data?.completionRate === null ? kpiError('completion-rate') ?? null : null}
+            />
+          </React.Suspense>
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            <React.Suspense fallback={<CardFallback />}>
-              <LeadCycleTimeCard
-                data={data?.leadCycleTime ?? null}
-                isLoading={isLoading}
-                error={data?.leadCycleTime === null ? kpiError('lead-cycle-time') ?? null : null}
-              />
-            </React.Suspense>
-            <React.Suspense fallback={<CardFallback />}>
-              <BugsPerUSCard
-                data={data?.bugs ?? null}
-                isLoading={isLoading}
-                error={data?.bugs === null ? kpiError('bugs') ?? null : null}
-              />
-            </React.Suspense>
-          </div>
+          {/* Card 2: MR Iterations */}
+          <React.Suspense fallback={<CardFallback />}>
+            <MRIterationsCard
+              data={data?.mrIterations ?? null}
+              isLoading={isLoading}
+              error={data?.mrIterations === null ? kpiError('mr-iterations') ?? null : null}
+            />
+          </React.Suspense>
+
+          {/* Card 3: Lead Time */}
+          <React.Suspense fallback={<CardFallback />}>
+            <LeadCycleTimeCard
+              data={data?.leadCycleTime ?? null}
+              isLoading={isLoading}
+              error={data?.leadCycleTime === null ? kpiError('lead-cycle-time') ?? null : null}
+            />
+          </React.Suspense>
+
+          {/* Card 4: Bugs */}
+          <React.Suspense fallback={<CardFallback />}>
+            <BugsPerUSCard
+              data={data?.bugs ?? null}
+              isLoading={isLoading}
+              error={data?.bugs === null ? kpiError('bugs') ?? null : null}
+            />
+          </React.Suspense>
         </>
       )}
     </div>

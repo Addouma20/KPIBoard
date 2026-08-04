@@ -10,10 +10,10 @@ interface BugsPerUSCardProps {
 }
 
 const SEVERITY_COLORS: Record<string, string> = {
-  blocker: '#991b1b',
-  critical: '#ef4444',
-  major: '#f59e0b',
-  minor: '#84cc16',
+  blocker: '#CD3C14',
+  critical: '#E05E00',
+  major: '#FF7900',
+  minor: '#32C832',
 };
 
 const BugsPerUSCard: React.FC<BugsPerUSCardProps> = ({ data, isLoading, error }) => {
@@ -51,6 +51,9 @@ const BugsPerUSCard: React.FC<BugsPerUSCardProps> = ({ data, isLoading, error })
 
   const ratioValue = data.bugsPerUSRatio ?? 0;
   const threshold = getThresholdLevel(ratioValue, BUGS_PER_US_THRESHOLDS);
+  const totalUS = data.issueDetails.length;
+  const ratioFromFormula = totalUS > 0 ? data.totalBugs / totalUS : null;
+  const ratioDisplay = (ratioFromFormula ?? ratioValue).toFixed(2);
 
   // Build conic gradient segments for donut
   const severities = ['blocker', 'critical', 'major', 'minor'] as const;
@@ -79,14 +82,23 @@ const BugsPerUSCard: React.FC<BugsPerUSCardProps> = ({ data, isLoading, error })
   return (
     <div className="rounded-2xl border border-gray-100 bg-white p-8 shadow-sm min-h-[220px] flex flex-col">
       <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-1">
-        <KPITooltip text={"Ratio du nombre de bugs liés rapporté au nombre d'US du sprint.\n\nFormule : Total Bugs / Total US\n\nLes bugs sont classés par sévérité :\n• Blocker (critique bloquant)\n• Critical (impact majeur)\n• Major (impact modéré)\n• Minor (impact faible)\n\nDistingue bugs actifs (ouverts) et résolus."}>
+        <KPITooltip content={(
+          <div className="space-y-2">
+            <p className="font-semibold">KPI Bugs - Ratio bugs par US</p>
+            <p className="font-mono text-[11px]">Ratio = Total Bugs liés / Total US du sprint</p>
+            <p className="text-[11px] opacity-90">
+              = {data.totalBugs} / {totalUS} = {ratioDisplay}
+            </p>
+            <p className="text-[11px] opacity-80">Répartition sévérité: Blocker=3, Critical=3, Major=2, Minor=1 (score pondéré distinct du ratio).</p>
+          </div>
+        )}>
           🐛 Bugs par US
         </KPITooltip>
       </h3>
 
       <div className="flex items-baseline gap-3 mb-4 mt-2">
         <span className="text-5xl font-extrabold tabular-nums" style={{ color: threshold.color }}>
-          {ratioValue.toFixed(2)}
+          {ratioDisplay}
         </span>
         <span
           className="text-xs font-semibold px-2.5 py-1 rounded-full"
@@ -124,7 +136,7 @@ const BugsPerUSCard: React.FC<BugsPerUSCardProps> = ({ data, isLoading, error })
 
       <div className="mt-auto space-y-1">
         <p className="text-sm text-gray-600 font-medium">
-          {data.totalBugs} bugs / {data.issueDetails.length} US
+          {data.totalBugs} bugs / {totalUS} US
         </p>
         <p className="text-xs text-gray-400">
           Actifs : {data.totalActiveBugs} · Résolus : {data.totalResolvedBugs}

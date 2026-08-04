@@ -3,3 +3,5 @@ dist/
 .env
 *.log
 .DS_Store
+
+.github/skills/app-control-skill/.runtime/
