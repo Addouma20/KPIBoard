@@ -354,7 +354,7 @@ interface ProfileCardProps {
 const ProfileCard: React.FC<ProfileCardProps> = ({ mode, metrics, statuses, isLoading }) => {
   const isIA = mode === 'ia';
   const icon = isIA ? '🤖' : '👤';
-  const title = isIA ? 'Dev IA' : 'Dev Humain';
+  const title = isIA ? 'Dev IA Workflow' : 'Dev Humain/IA GEN';
   const borderColor = isIA ? '#a855f7' : '#3b82f6';
   const bgGradient = isIA
     ? 'linear-gradient(135deg, #faf5ff 0%, #f5f3ff 100%)'
@@ -384,9 +384,6 @@ const ProfileCard: React.FC<ProfileCardProps> = ({ mode, metrics, statuses, isLo
       color: scoreColor(reworkVal, 'rework'),
       formula: <FormulaKPI2 statuses={statuses} />,
       tooltip: <TooltipKPI2 statuses={statuses} metrics={metrics} />,
-      subLabel: metrics?.totalReworkCount != null
-        ? `${metrics.totalReworkCount} retour${metrics.totalReworkCount > 1 ? 's' : ''} détecté${metrics.totalReworkCount > 1 ? 's' : ''}`
-        : undefined,
     },
     {
       number: 'KPI 3',
@@ -411,9 +408,6 @@ const ProfileCard: React.FC<ProfileCardProps> = ({ mode, metrics, statuses, isLo
       color: scoreColor(cycleDevDays, 'lead'),
       formula: <FormulaKPI5 statuses={statuses} mode={mode} />,
       tooltip: <TooltipKPI5 statuses={statuses} metrics={metrics} mode={mode} />,
-      subLabel: metrics?.cycleDevUSCount != null
-        ? `moy. sur ${metrics.cycleDevUSCount} US`
-        : undefined,
     },
   ];
 
@@ -483,7 +477,7 @@ const KPIDevCards: React.FC<KPIDevCardsProps> = ({ projectKey, startDate, endDat
           if (onKPIValues) {
             // Use IA metrics as primary; fall back to non-IA if IA has no data
             const m = json.ia.totalUS > 0 ? json.ia : json.nonIA;
-            const reworkVal = m.avgMRIterations != null ? Math.max(0, m.avgMRIterations - 1) : null;
+            const reworkVal = m.avgReworkCount;
             onKPIValues({
               kpi1_ftrPercent: m.firstTimeRightPercent,
               kpi2_reworkCount: reworkVal,

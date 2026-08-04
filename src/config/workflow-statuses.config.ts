@@ -30,6 +30,7 @@ export const IN_PROGRESS_STATUSES = lowerList(
   [
     'in progress', 'in development', 'en cours', 'en développement', 'en developpement',
     'test in progress', 'test en cours', 'tests en cours', 'en test', 'in testing', 'in qa',
+    'ready for test', 'ready for tests',
     'prêt pour test', 'pret pour test', 'prêt pour livraison', 'pret pour livraison',
     'ready for delivery', 'en revue', 'in review', 'validation', 'en validation',
     'en cours de développement', 'en cours de developpement',

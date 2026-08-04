@@ -93,6 +93,8 @@ describe('KPIDevCards', () => {
       expect(screen.getAllByText('30%').length).toBeGreaterThan(0);
     });
 
+    expect(screen.getByText('Dev IA Workflow')).toBeTruthy();
+    expect(screen.getByText('Dev Humain/IA GEN')).toBeTruthy();
     expect(screen.queryAllByText('70%').length).toBe(0);
   });
 });

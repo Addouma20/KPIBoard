@@ -112,31 +112,6 @@ const WorkflowStatusCard: React.FC<WorkflowStatusCardProps> = ({ statuses, kpiVa
             {statuses.length} statut{statuses.length > 1 ? 's' : ''} Jira détecté{statuses.length > 1 ? 's' : ''}
           </span>
         </div>
-        {/* KPI summary badges */}
-        {kpiValues && (
-          <div className="flex items-center gap-2 flex-wrap justify-end">
-            {kpiValues.kpi1_ftrPercent != null && (
-              <span className="text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full px-2 py-0.5">
-                KPI1 {formatPct(kpiValues.kpi1_ftrPercent)}
-              </span>
-            )}
-            {kpiValues.kpi2_reworkCount != null && (
-              <span className="text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 rounded-full px-2 py-0.5">
-                KPI2 {kpiValues.kpi2_reworkCount.toFixed(1)} rework
-              </span>
-            )}
-            {kpiValues.kpi3_autonomyPercent != null && (
-              <span className="text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-full px-2 py-0.5">
-                KPI3 {formatPct(kpiValues.kpi3_autonomyPercent)}
-              </span>
-            )}
-            {kpiValues.kpi4_leadTimeDays != null && (
-              <span className="text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200 rounded-full px-2 py-0.5">
-                KPI4 {formatDays(kpiValues.kpi4_leadTimeDays)}
-              </span>
-            )}
-          </div>
-        )}
       </div>
 
       {/* ── Pipeline Flow ── */}

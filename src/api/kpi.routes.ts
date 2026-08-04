@@ -9,7 +9,12 @@ import { calculateKanbanAllKPIs, calculateKanbanDevRanking } from '../kpi/kanban
 import { calculateStatusDistribution, calculateKanbanStatusDistribution } from '../kpi/status-distribution.kpi';
 import { calculateKanbanTrend } from '../kpi/kanban-trend.kpi';
 import { generateAllInsights } from '../kpi/insights';
-import { calculateIAComparison, calculateROIMetrics, calculateIAUSDetails } from '../kpi/ia-comparison.kpi';
+import {
+  calculateIAComparison,
+  calculateROIMetrics,
+  calculateIAUSDetails,
+  selectVisibleStoryIssuesByCycleDev,
+} from '../kpi/ia-comparison.kpi';
 import { isUserStory } from '../types/jira.types';
 import type { Result } from '../types';
 
@@ -376,7 +381,9 @@ router.get('/ai-agent', async (req: Request, res: Response) => {
   }
 
   const allIssues = issuesResult.data;
-  const result = await calculateKanbanAllKPIs(client, '', '', '', allIssues, periodLabel, true);
+  // Align KPI aggregates with US detail cards: only stories with computable Cycle Dev are visible.
+  const visibleStories = await selectVisibleStoryIssuesByCycleDev(client, allIssues, true);
+  const result = await calculateKanbanAllKPIs(client, '', '', '', visibleStories, periodLabel, true);
   sendResult(res, result);
 });
 
