@@ -8,6 +8,7 @@ const jiraConfigSchema = z.object({
   cacheTtlSeconds: z.number().int().positive().default(300),
   workflowServiceAccount: z.string().default('workflow-bot'),
   iterationsCustomField: z.string().default('customfield_10020'),
+  storyPointsCustomField: z.string().min(1).optional(),
 });
 
 export type JiraConfig = z.infer<typeof jiraConfigSchema>;
@@ -21,6 +22,7 @@ export function loadJiraConfig(): JiraConfig {
     cacheTtlSeconds: Number(process.env.CACHE_TTL_SECONDS ?? '300'),
     workflowServiceAccount: process.env.WORKFLOW_SERVICE_ACCOUNT ?? 'workflow-bot',
     iterationsCustomField: process.env.JIRA_ITERATIONS_FIELD ?? 'customfield_10020',
+    storyPointsCustomField: process.env.JIRA_STORY_POINTS_FIELD || undefined,
   };
 
   return jiraConfigSchema.parse(raw);

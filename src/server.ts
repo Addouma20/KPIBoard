@@ -1,11 +1,13 @@
 import express from 'express';
 import cors from 'cors';
+import path from 'node:path';
 import kpiRoutes from './api/kpi.routes';
 import { JiraClient, getJiraClient, resetJiraClient, hasJiraClient } from './clients/jira-client';
 import type { JiraConfig } from './config/jira.config';
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 3001);
+const CLIENT_DIST_DIR = path.join(process.cwd(), 'dist/client');
 
 app.use(cors());
 app.use(express.json());
@@ -144,6 +146,14 @@ app.get('/api/kpi/sprints', async (req, res) => {
 
 // KPI routes
 app.use('/api/kpi', kpiRoutes);
+
+// Serve the built frontend (npm run build -> dist/client)
+app.use(express.static(CLIENT_DIST_DIR));
+
+// SPA fallback: any remaining GET request returns index.html
+app.use((req, res) => {
+  res.sendFile(path.join(CLIENT_DIST_DIR, 'index.html'));
+});
 
 app.listen(PORT, () => {
   console.log(`[KPI Server] Running on http://localhost:${PORT}`);

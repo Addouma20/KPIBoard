@@ -93,6 +93,7 @@ const KPIGrid: React.FC<KPIGridProps> = ({ sprintId, boardId, projectKey, startD
           />
         </React.Suspense>
       )}
+
     </div>
   );
 };

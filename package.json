@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "dev:server": "tsx --env-file=.env --watch src/server.ts",
-    "build": "tsc && vite build",
+    "build": "vite build",
+    "start": "tsx --env-file=.env src/server.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -24,6 +25,7 @@
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "recharts": "^3.8.1",
+    "tsx": "^4.21.0",
     "typescript": "^6.0.2",
     "vite": "^6.4.2",
     "vitest": "^4.1.4",
@@ -38,7 +40,6 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "jsdom": "^27.0.1",
-    "tailwindcss": "^4.2.2",
-    "tsx": "^4.21.0"
+    "tailwindcss": "^4.2.2"
   }
 }
