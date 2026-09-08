@@ -263,6 +263,25 @@ export interface SprintDevRankingResult {
   developers: DevStats[];
 }
 
+// --- Developer Completed Complexity ---
+
+export interface DeveloperCompletedComplexityStats {
+  displayName: string;
+  displayedIssueCount: number;
+  eligibleIssueCount: number;
+  completedStoryPoints: number;
+  eligibleIssuesWithoutStoryPoints: number;
+}
+
+export interface SprintDeveloperCompletedComplexityResult {
+  sprintId: number;
+  sprintName: string;
+  totalCompletedStoryPoints: number;
+  totalEligibleIssueCount: number;
+  totalEligibleIssuesWithoutStoryPoints: number;
+  developers: DeveloperCompletedComplexityStats[];
+}
+
 // --- US Status Distribution ---
 
 export interface StatusCount {
@@ -397,6 +416,24 @@ export interface IAUSDetailResult {
   nonIAHiddenCount: number;
   iaTotalStories: number;
   nonIATotalStories: number;
+}
+
+// --- Delivery Readiness (camembert Done/Ready vs reste du sprint) ---
+
+export interface DeliveryReadinessSegment {
+  label: string;
+  value: number;
+  percentage: number;
+  color: string;
+}
+
+export interface DeliveryReadinessResult {
+  periodLabel: string;
+  totalCount: number;
+  readyCount: number;
+  restCount: number;
+  readyPercentage: number;
+  segments: DeliveryReadinessSegment[];
 }
 
 // --- Management ROI ---

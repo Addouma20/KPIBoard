@@ -5,6 +5,7 @@ import { calculateMRIterations, calculateSprintMRIterations } from '../kpi/mr-it
 import { calculateLeadCycleTime, calculateSprintLeadCycleTime } from '../kpi/lead-cycle-time.kpi';
 import { getBugsForIssue, calculateSprintBugs } from '../kpi/bugs-per-us.kpi';
 import { calculateSprintDevRanking } from '../kpi/dev-ranking.kpi';
+import { calculateDeveloperCompletedComplexity } from '../kpi/developer-completed-complexity.kpi';
 import { calculateKanbanAllKPIs, calculateKanbanDevRanking } from '../kpi/kanban-kpi';
 import { calculateStatusDistribution, calculateKanbanStatusDistribution } from '../kpi/status-distribution.kpi';
 import { calculateKanbanTrend } from '../kpi/kanban-trend.kpi';
@@ -15,6 +16,7 @@ import {
   calculateIAUSDetails,
   selectVisibleStoryIssuesByCycleDev,
 } from '../kpi/ia-comparison.kpi';
+import { calculateDeliveryReadiness } from '../kpi/delivery-readiness.kpi';
 import { isUserStory } from '../types/jira.types';
 import type { Result } from '../types';
 
@@ -261,6 +263,14 @@ router.get('/dev-ranking', async (req: Request, res: Response) => {
   sendResult(res, result);
 });
 
+router.get('/developer-completed-complexity', async (req: Request, res: Response) => {
+  const sprintId = requireSprintId(req, res);
+  if (sprintId === null) return;
+
+  const result = await calculateDeveloperCompletedComplexity(getClient(), sprintId);
+  sendResult(res, result);
+});
+
 // ======================================================================
 // KANBAN ROUTES
 // ======================================================================
@@ -481,6 +491,25 @@ router.get('/ia-us-details', async (req: Request, res: Response) => {
   if (!params) return;
 
   const result = await calculateIAUSDetails(
+    getClient(), { projectKey: params.projectKey, startDate: params.startDate, endDate: params.endDate },
+  );
+  sendResult(res, result);
+});
+
+// --- Delivery Readiness (camembert Done/Ready vs reste du sprint) ---
+
+router.get('/delivery-readiness', async (req: Request, res: Response) => {
+  const sprintId = Number(req.query.sprintId);
+  if (sprintId && !isNaN(sprintId)) {
+    const result = await calculateDeliveryReadiness(getClient(), { sprintId });
+    sendResult(res, result);
+    return;
+  }
+
+  const params = requireDateRange(req, res);
+  if (!params) return;
+
+  const result = await calculateDeliveryReadiness(
     getClient(), { projectKey: params.projectKey, startDate: params.startDate, endDate: params.endDate },
   );
   sendResult(res, result);

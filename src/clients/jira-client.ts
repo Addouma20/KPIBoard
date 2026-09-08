@@ -66,13 +66,27 @@ interface CacheEntry<T> {
   expiresAt: number;
 }
 
+interface JiraFieldSchema {
+  type?: string;
+  custom?: string;
+}
+
+interface JiraField {
+  id: string;
+  name: string;
+  schema?: JiraFieldSchema;
+}
+
 export class JiraClient {
   private http: AxiosInstance;
   private config: JiraConfig;
   private cache = new Map<string, CacheEntry<unknown>>();
+  private storyPointsFieldId: string | null | undefined;
+  private storyPointsFieldPromise: Promise<string | null> | null = null;
 
   constructor(config?: JiraConfig) {
     this.config = config ?? loadJiraConfig();
+    this.storyPointsFieldId = this.config.storyPointsCustomField;
     this.http = axios.create({
       baseURL: this.config.baseUrl,
       headers: {
@@ -102,6 +116,62 @@ export class JiraClient {
 
   invalidateCache(): void {
     this.cache.clear();
+  }
+
+  private async getDefaultIssueFields(): Promise<string[]> {
+    const fields = [
+      'summary', 'status', 'issuetype', 'priority', 'assignee',
+      'created', 'resolutiondate', 'issuelinks', 'subtasks',
+      'labels', 'components', 'description',
+    ];
+    const storyPointsFieldId = await this.resolveStoryPointsFieldId();
+    return storyPointsFieldId ? [...fields, storyPointsFieldId] : fields;
+  }
+
+  private async resolveStoryPointsFieldId(): Promise<string | null> {
+    if (this.storyPointsFieldId !== undefined) return this.storyPointsFieldId;
+
+    this.storyPointsFieldPromise ??= this.discoverStoryPointsFieldId();
+    this.storyPointsFieldId = await this.storyPointsFieldPromise;
+    return this.storyPointsFieldId;
+  }
+
+  private async discoverStoryPointsFieldId(): Promise<string | null> {
+    const result = await this.request<JiraField[]>('/rest/api/2/field', 'jira-fields');
+    if (!result.success) return null;
+
+    const candidates = result.data.filter(field => this.isStoryPointsField(field));
+    const exactMatch = candidates.find(field => this.normalizeFieldName(field.name) === 'story points');
+    return (exactMatch ?? candidates[0])?.id ?? null;
+  }
+
+  private isStoryPointsField(field: JiraField): boolean {
+    const name = this.normalizeFieldName(field.name);
+    if (name === 'story points' || name === 'story point estimate') return true;
+    return name.includes('story point') && field.schema?.type === 'number';
+  }
+
+  private normalizeFieldName(name: string): string {
+    return name.trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  private normalizeStoryPointValue(value: unknown): number | null {
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'string' && value.trim() !== '') {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : null;
+    }
+    return null;
+  }
+
+  private async normalizeStoryPoints(issues: JiraIssue[]): Promise<JiraIssue[]> {
+    const fieldId = await this.resolveStoryPointsFieldId();
+    for (const issue of issues) {
+      const fields = issue.fields as Record<string, unknown>;
+      const raw = fieldId ? fields[fieldId] : fields.story_points;
+      issue.fields.story_points = this.normalizeStoryPointValue(raw);
+    }
+    return issues;
   }
 
   private async request<T>(path: string, cacheKey?: string): Promise<Result<T>> {
@@ -217,11 +287,7 @@ export class JiraClient {
     const cached = this.getCached<JiraIssue[]>(cacheKey);
     if (cached) return success(cached);
 
-    const defaultFields = [
-      'summary', 'status', 'issuetype', 'priority', 'assignee',
-      'created', 'resolutiondate', 'issuelinks', 'subtasks',
-      'labels', 'components', 'description', 'story_points',
-    ];
+    const defaultFields = await this.getDefaultIssueFields();
 
     const allIssues: JiraIssue[] = [];
     let startAt = 0;
@@ -243,6 +309,7 @@ export class JiraClient {
       if (startAt >= result.data.total) break;
     }
 
+    await this.normalizeStoryPoints(allIssues);
     this.setCache(cacheKey, allIssues);
     return success(allIssues);
   }
@@ -259,11 +326,7 @@ export class JiraClient {
     const cached = this.getCached<JiraIssue[]>(cacheKey);
     if (cached) return success(cached);
 
-    const defaultFields = [
-      'summary', 'status', 'issuetype', 'priority', 'assignee',
-      'created', 'resolutiondate', 'issuelinks', 'subtasks',
-      'labels', 'components', 'description', 'story_points',
-    ];
+    const defaultFields = await this.getDefaultIssueFields();
 
     const allIssues: JiraIssue[] = [];
     let startAt = 0;
@@ -285,6 +348,7 @@ export class JiraClient {
       if (startAt >= result.data.total) break;
     }
 
+    await this.normalizeStoryPoints(allIssues);
     this.setCache(cacheKey, allIssues);
     return success(allIssues);
   }
@@ -319,10 +383,13 @@ export class JiraClient {
   // --- Single issue with changelog ---
 
   async getIssueWithChangelog(issueKey: string): Promise<Result<JiraIssue>> {
-    return this.request<JiraIssue>(
-      `/rest/api/2/issue/${issueKey}?expand=changelog&fields=summary,status,issuetype,priority,assignee,created,resolutiondate,issuelinks,subtasks,labels,components,description,story_points`,
+    const defaultFields = await this.getDefaultIssueFields();
+    const result = await this.request<JiraIssue>(
+      `/rest/api/2/issue/${issueKey}?expand=changelog&fields=${defaultFields.join(',')}`,
       `issue-changelog:${issueKey}`
     );
+    if (result.success) await this.normalizeStoryPoints([result.data]);
+    return result;
   }
 
   /** MT5: Batch fetch issues with changelog via JQL expand=changelog (avoids N+1 requests) */
@@ -330,11 +397,7 @@ export class JiraClient {
     const cached = this.getCached<JiraIssue[]>(cacheKey);
     if (cached) return success(cached);
 
-    const defaultFields = [
-      'summary', 'status', 'issuetype', 'priority', 'assignee',
-      'created', 'resolutiondate', 'issuelinks', 'subtasks',
-      'labels', 'components', 'description', 'story_points',
-    ];
+    const defaultFields = await this.getDefaultIssueFields();
 
     const allIssues: JiraIssue[] = [];
     let startAt = 0;
@@ -351,6 +414,7 @@ export class JiraClient {
 
       if (!result.success) return result;
 
+      await this.normalizeStoryPoints(result.data.issues);
       for (const issue of result.data.issues) {
         allIssues.push(issue);
         // Populate individual issue changelog cache too

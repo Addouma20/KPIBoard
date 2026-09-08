@@ -62,6 +62,21 @@ export const FIRST_TIME_RIGHT_THRESHOLDS: ThresholdConfig = {
   critical:  { max: 40,       color: '#ef4444', label: '< 40%' },
 };
 
+// Delivery Readiness (percentage Done/Ready pour livraison vs reste du sprint, higher is better)
+export const DELIVERY_READINESS_THRESHOLDS: ThresholdConfig = {
+  excellent: { max: 100, color: '#22c55e', label: '>= 80%' },
+  good:      { max: 80,  color: '#84cc16', label: '>= 60%' },
+  warning:   { max: 60,  color: '#f59e0b', label: '>= 40%' },
+  critical:  { max: 40,  color: '#ef4444', label: '< 40%' },
+};
+
+export function getDeliveryReadinessThreshold(percent: number): ThresholdLevel {
+  if (percent >= 80) return DELIVERY_READINESS_THRESHOLDS.excellent;
+  if (percent >= 60) return DELIVERY_READINESS_THRESHOLDS.good;
+  if (percent >= 40) return DELIVERY_READINESS_THRESHOLDS.warning;
+  return DELIVERY_READINESS_THRESHOLDS.critical;
+}
+
 export function getFirstTimeRightThreshold(percent: number): ThresholdLevel {
   if (percent >= 80) return FIRST_TIME_RIGHT_THRESHOLDS.excellent;
   if (percent >= 60) return FIRST_TIME_RIGHT_THRESHOLDS.good;

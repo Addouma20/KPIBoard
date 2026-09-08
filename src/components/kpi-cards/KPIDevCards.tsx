@@ -3,6 +3,8 @@ import type { IAComparisonMetrics, IAComparisonResult, StatusCount } from '../..
 import KPITooltip from './KPITooltip';
 
 const USDevDetailCard = React.lazy(() => import('./USDevDetailCard'));
+const DeliveryReadinessCard = React.lazy(() => import('./DeliveryReadinessCard'));
+const DeveloperCompletedComplexityCard = React.lazy(() => import('./DeveloperCompletedComplexityCard'));
 
 interface KPIDevCardsProps {
   projectKey: string;
@@ -534,6 +536,18 @@ const KPIDevCards: React.FC<KPIDevCardsProps> = ({ projectKey, startDate, endDat
         <React.Suspense fallback={<div className="flex-1 h-40 animate-pulse rounded-2xl bg-white/60" />}>
           <USDevDetailCard mode="human" projectKey={projectKey} startDate={startDate} endDate={endDate} sprintId={sprintId} />
         </React.Suspense>
+      </div>
+
+      {/* Delivery readiness + completed complexity — affichés côte à côte */}
+      <div className="mt-4 grid gap-4 xl:grid-cols-2">
+        <React.Suspense fallback={<div className="h-56 animate-pulse rounded-2xl bg-white/60" />}>
+          <DeliveryReadinessCard projectKey={projectKey} startDate={startDate} endDate={endDate} sprintId={sprintId} />
+        </React.Suspense>
+        {sprintId != null && (
+          <React.Suspense fallback={<div className="h-56 animate-pulse rounded-2xl bg-white/60" />}>
+            <DeveloperCompletedComplexityCard sprintId={sprintId} />
+          </React.Suspense>
+        )}
       </div>
     </div>
   );

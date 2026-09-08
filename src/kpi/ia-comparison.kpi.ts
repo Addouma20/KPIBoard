@@ -27,7 +27,7 @@ interface VisibleProfileSelection {
   totalStories: number;
 }
 
-type IAComparisonScope =
+export type IAComparisonScope =
   | { sprintId: number }
   | { projectKey: string; startDate: string; endDate: string };
 
@@ -131,6 +131,10 @@ function extractContributors(issue: JiraIssue): string[] {
 function isBugTypeName(typeName: string): boolean {
   const lower = typeName.toLowerCase();
   return lower === 'bug' || lower === 'bogue';
+}
+
+function isDisplayedDetailIssue(issue: JiraIssue): boolean {
+  return isUserStory(issue) || isBugTypeName(issue.fields.issuetype.name);
 }
 
 function countLocalBugsForStory(issue: JiraIssue): number {
@@ -250,6 +254,35 @@ export async function selectVisibleStoryIssuesByCycleDev(
 ): Promise<JiraIssue[]> {
   const selection = await buildVisibleProfileSelection(jiraClient, issues, isIA);
   return selection.visibleStoryIssues;
+}
+
+export async function selectIAUSDisplayIssues(
+  jiraClient: JiraClient,
+  scope: IAComparisonScope,
+): Promise<Result<JiraIssue[]>> {
+  let allIssues: JiraIssue[];
+
+  if ('sprintId' in scope) {
+    const allIssuesResult = await jiraClient.getSprintIssues(scope.sprintId);
+    if (!allIssuesResult.success) return allIssuesResult;
+    allIssues = allIssuesResult.data;
+  } else {
+    const allIssuesResult = await jiraClient.getKanbanIssues(scope.projectKey, scope.startDate, scope.endDate);
+    if (!allIssuesResult.success) return allIssuesResult;
+    allIssues = allIssuesResult.data;
+  }
+
+  const aiIssuesResult = await jiraClient.getAIAgentIssues(
+    'sprintId' in scope
+      ? { sprintId: scope.sprintId }
+      : { projectKey: scope.projectKey, startDate: scope.startDate, endDate: scope.endDate },
+  );
+  if (!aiIssuesResult.success) return aiIssuesResult;
+
+  const aiIssueKeys = new Set(aiIssuesResult.data.map((issue) => issue.key));
+  const { iaIssues, nonIAIssues } = splitByAIIssueKeys(allIssues, aiIssueKeys);
+
+  return success([...iaIssues, ...nonIAIssues].filter(isDisplayedDetailIssue));
 }
 
 export async function calculateIAComparison(
