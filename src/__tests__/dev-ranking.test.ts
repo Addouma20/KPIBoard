@@ -21,7 +21,7 @@ import { getBugsForIssue } from '../kpi/bugs-per-us.kpi';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function makeIssue(key: string, assignee: string, statusName = 'Done'): JiraIssue {
+function makeIssue(key: string, assignee: string, statusName = 'Done', storyPoints: number | null = null): JiraIssue {
   return {
     key,
     id: key,
@@ -38,6 +38,7 @@ function makeIssue(key: string, assignee: string, statusName = 'Done'): JiraIssu
       issuelinks: [],
       subtasks: [],
       description: null,
+      story_points: storyPoints,
     },
   };
 }
@@ -106,6 +107,30 @@ describe('calculateSprintDevRanking', () => {
     const bob = result.data.developers.find((d) => d.displayName === 'Bob');
     expect(alice?.usCount).toBe(2);
     expect(bob?.usCount).toBe(1);
+  });
+
+  it('aggregates story points by developer', async () => {
+    (mockClient.getSprintUserStories as ReturnType<typeof vi.fn>).mockResolvedValue({
+      success: true,
+      data: [
+        makeIssue('US-1', 'Alice', 'Done', 3),
+        makeIssue('US-2', 'Alice', 'Done', 5),
+        makeIssue('US-3', 'Bob', 'Done', 2),
+      ],
+    });
+
+    for (let i = 0; i < 3; i++) {
+      mockLeadTime(27);
+      mockMR(1);
+      mockBugs(0);
+    }
+
+    const result = await calculateSprintDevRanking(mockClient, 1);
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+
+    expect(result.data.developers.find((dev) => dev.displayName === 'Alice')?.totalStoryPoints).toBe(8);
+    expect(result.data.developers.find((dev) => dev.displayName === 'Bob')?.totalStoryPoints).toBe(2);
   });
 
   it('counts only Done issues in usDone', async () => {

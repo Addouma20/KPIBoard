@@ -122,6 +122,9 @@ const USDevDetailCard: React.FC<USDevDetailCardProps> = ({ mode, projectKey, sta
                   Nb Review
                 </th>
                 <th className="text-center text-xs font-medium text-slate-400 pb-2 pr-3">Bug par US</th>
+                <th className="text-center text-xs font-medium text-slate-400 pb-2 pr-3" title="Story points Jira de l'US">
+                  Complexité (SP)
+                </th>
                 <th className="text-left text-xs font-medium text-slate-400 pb-2">Développeur(s)</th>
               </tr>
             </thead>
@@ -167,6 +170,11 @@ const USDevDetailCard: React.FC<USDevDetailCardProps> = ({ mode, projectKey, sta
                   <td className="py-2.5 pr-3 text-center">
                     <span className="text-sm font-semibold text-slate-600">
                       {us.bugsCount}
+                    </span>
+                  </td>
+                  <td className="py-2.5 pr-3 text-center">
+                    <span className="text-sm font-semibold text-slate-600">
+                      {us.storyPoints ?? '—'}
                     </span>
                   </td>
                   <td className="py-2.5">

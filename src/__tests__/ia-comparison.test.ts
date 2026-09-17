@@ -9,7 +9,7 @@ import {
   selectVisibleStoryIssuesByCycleDev,
 } from '../kpi/ia-comparison.kpi';
 
-function makeIssue(key: string, issueType = 'Story'): JiraIssue {
+function makeIssue(key: string, issueType = 'Story', storyPoints: number | null = 3): JiraIssue {
   return {
     key,
     id: key,
@@ -26,6 +26,7 @@ function makeIssue(key: string, issueType = 'Story'): JiraIssue {
       issuelinks: [],
       subtasks: [],
       description: null,
+      story_points: storyPoints,
     },
     changelog: { histories: [] },
   };
@@ -47,16 +48,16 @@ describe('ia-comparison visible US filtering', () => {
   it('calculateIAUSDetails returns only visible stories and hidden counts', async () => {
     const mockClient = makeMockClient();
     const issues = [
-      makeIssue('IA-1', 'Story'),
-      makeIssue('IA-2', 'Story'),
-      makeIssue('H-1', 'Story'),
-      makeIssue('BUG-1', 'Bug'),
+      makeIssue('IA-1', 'Story', 5),
+      makeIssue('IA-2', 'Story', null),
+      makeIssue('H-1', 'Story', 8),
+      makeIssue('BUG-1', 'Bug', 2),
     ];
 
     (mockClient.getSprintIssues as ReturnType<typeof vi.fn>).mockResolvedValue({ success: true, data: issues });
     (mockClient.getAIAgentIssues as ReturnType<typeof vi.fn>).mockResolvedValue({
       success: true,
-      data: [makeIssue('IA-1', 'Story'), makeIssue('IA-2', 'Story'), makeIssue('BUG-1', 'Bug')],
+      data: [makeIssue('IA-1', 'Story', 5), makeIssue('IA-2', 'Story', null), makeIssue('BUG-1', 'Bug', 2)],
     });
 
     vi.spyOn(leadCycleKpi, 'calculateLeadCycleTime').mockImplementation((_client, issueKey: string) => {
@@ -88,6 +89,9 @@ describe('ia-comparison visible US filtering', () => {
     expect(result.data.iaDisplayIssues.map((row) => row.key)).toEqual(['IA-1', 'IA-2', 'BUG-1']);
     expect(result.data.nonIADisplayIssues.map((row) => row.key)).toEqual(['H-1']);
     expect(result.data.iaDisplayIssues.find((row) => row.key === 'IA-2')?.cycleDevTimeDays).toBeNull();
+    expect(result.data.iaDisplayIssues.find((row) => row.key === 'IA-1')?.storyPoints).toBe(5);
+    expect(result.data.iaDisplayIssues.find((row) => row.key === 'IA-2')?.storyPoints).toBeNull();
+    expect(result.data.iaDisplayIssues.find((row) => row.key === 'BUG-1')?.storyPoints).toBe(2);
     expect(result.data.iaDisplayIssues.find((row) => row.key === 'BUG-1')?.issueType).toBe('Bug');
     expect(result.data.iaHiddenCount).toBe(1);
     expect(result.data.nonIAHiddenCount).toBe(0);

@@ -22,7 +22,7 @@ export function loadJiraConfig(): JiraConfig {
     cacheTtlSeconds: Number(process.env.CACHE_TTL_SECONDS ?? '300'),
     workflowServiceAccount: process.env.WORKFLOW_SERVICE_ACCOUNT ?? 'workflow-bot',
     iterationsCustomField: process.env.JIRA_ITERATIONS_FIELD ?? 'customfield_10020',
-    storyPointsCustomField: process.env.JIRA_STORY_POINTS_FIELD || undefined,
+    storyPointsCustomField: process.env.JIRA_STORY_POINTS_FIELD || 'customfield_10006',
   };
 
   return jiraConfigSchema.parse(raw);

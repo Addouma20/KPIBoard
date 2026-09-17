@@ -75,6 +75,7 @@ describe('USDevDetailCard labels', () => {
             summary: 'US visible',
             status: 'Done',
             issueType: 'Story',
+            storyPoints: 5,
             cycleDevTimeHours: 9,
             cycleDevTimeDays: 1,
             bugsCount: 2,
@@ -87,6 +88,7 @@ describe('USDevDetailCard labels', () => {
             summary: 'US sans cycle',
             status: 'In Progress',
             issueType: 'Story',
+            storyPoints: null,
             cycleDevTimeHours: null,
             cycleDevTimeDays: null,
             bugsCount: 0,
@@ -99,6 +101,7 @@ describe('USDevDetailCard labels', () => {
             summary: 'Bug visible',
             status: 'Done',
             issueType: 'Bug',
+            storyPoints: 2,
             cycleDevTimeHours: null,
             cycleDevTimeDays: null,
             bugsCount: 0,
@@ -129,6 +132,9 @@ describe('USDevDetailCard labels', () => {
     expect(screen.getByText('IA-1')).toBeTruthy();
     expect(screen.getByText('IA-2')).toBeTruthy();
     expect(screen.getByText('BUG-1')).toBeTruthy();
+    expect(screen.getByText('Complexité (SP)')).toBeTruthy();
+    expect(screen.getByText('5')).toBeTruthy();
+    expect(screen.getAllByText('2')).toHaveLength(2);
     expect(screen.getByText('Bug')).toBeTruthy();
     expect(screen.getAllByText('US').length).toBeGreaterThan(0);
     expect(screen.getAllByText('—').length).toBeGreaterThan(0);

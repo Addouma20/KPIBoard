@@ -91,6 +91,27 @@ describe('JiraClient Story Points field mapping', () => {
     expect(result.data[0]!.fields.story_points).toBe(8);
   });
 
+  it('uses the configured Story Points field without discovery', async () => {
+    axiosMocks.post.mockResolvedValueOnce({
+      data: {
+        total: 1,
+        issues: [makeIssue({ customfield_15555: '5' })],
+      },
+    });
+
+    const client = new JiraClient(makeConfig({ storyPointsCustomField: 'customfield_15555' }));
+    const result = await client.getSprintIssues(42);
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+
+    expect(axiosMocks.get).not.toHaveBeenCalled();
+    expect(axiosMocks.post).toHaveBeenCalledWith('/rest/api/2/search', expect.objectContaining({
+      fields: expect.arrayContaining(['customfield_15555']),
+    }));
+    expect(result.data[0]!.fields.story_points).toBe(5);
+  });
+
   it('fetches issues without Story Points field when discovery fails', async () => {
     axiosMocks.get.mockRejectedValueOnce(new Error('field discovery unavailable'));
     axiosMocks.post.mockResolvedValueOnce({

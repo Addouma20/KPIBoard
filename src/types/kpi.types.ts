@@ -397,6 +397,7 @@ export interface USDevDetailRow {
   summary: string;
   status: string;
   issueType: string;
+  storyPoints: number | null;
   cycleDevTimeHours: number | null;
   cycleDevTimeDays: number | null;
   bugsCount: number;
