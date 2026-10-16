@@ -28,7 +28,7 @@
     "tsx": "^4.21.0",
     "typescript": "^6.0.2",
     "vite": "^6.4.2",
-    "vitest": "^4.1.4",
+    "vitest": "^4.1.9",
     "zod": "^4.3.6"
   },
   "devDependencies": {
