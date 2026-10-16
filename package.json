@@ -23,7 +23,7 @@
     "cors": "^2.8.6",
     "express": "^5.2.1",
     "react": "^19.2.5",
-    "react-dom": "^19.2.5",
+    "react-dom": "^19.2.7",
     "recharts": "^3.8.1",
     "tsx": "^4.21.0",
     "typescript": "^6.0.2",
